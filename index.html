@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0e0e10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+:root{--bg:#fafaf8;--card:#fff;--line:rgba(0,0,0,.08);--tx:#1d1d1f;--sub:#6e6e73;--mut:#a1a1a6;--chip:#f2f2f4;--acc:#0a84ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e10;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--tx:#ececf0;--sub:#9a9aa0;--mut:#636368;--chip:rgba(255,255,255,.06);--acc:#8ab4ff}
+  html,body{background:radial-gradient(120% 50% at 50% 0%,#18181b,#0e0e10) fixed}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.wrap{max-width:360px;margin:0 auto;padding:14px 14px 96px}
+.top{display:flex;flex-direction:column;align-items:center;gap:6px}
+.area{font-weight:600;font-size:18px;border:.5px solid var(--line);background:var(--card);color:var(--tx);padding:8px 34px 8px 12px;border-radius:10px;cursor:pointer;min-width:190px}
+.areaWrap{position:relative;display:inline-block}
+.areaWrap .car{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sub);font-size:13px}
+select.area option{font-size:16px}
+.ring{width:156px;height:156px;margin:14px auto 4px;border-radius:50%;border:3px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:border-color .3s,box-shadow .3s}
+.ring.run{border-color:rgba(52,199,89,.45);box-shadow:0 0 18px rgba(52,199,89,.18)}
+.ring.paused{border-color:rgba(255,255,255,.35);box-shadow:0 0 16px rgba(255,255,255,.12)}
+@media (prefers-color-scheme:light){.ring.paused{border-color:rgba(0,0,0,.25);box-shadow:0 0 14px rgba(0,0,0,.08)}}
+.clock{font-size:34px;font-weight:300;letter-spacing:.5px;color:var(--tx);opacity:.55;font-variant-numeric:tabular-nums;line-height:1.1}
+.act{width:86%;border:0;border-bottom:.5px solid var(--line);background:transparent;color:var(--tx);font:inherit;font-size:13px;padding:6px 2px;outline:none;text-align:center}
+.act::placeholder{color:var(--mut)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.timer{font:16px ui-monospace,Menlo,monospace;color:var(--tx);opacity:.45;white-space:nowrap;min-height:20px;margin-top:2px}
+.btn.go{background:rgba(52,199,89,.18);border-color:rgba(52,199,89,.55);color:#34c759}
+.btn.hold{box-shadow:0 0 0 3px rgba(255,255,255,.18),0 0 14px rgba(255,255,255,.25);border-color:rgba(255,255,255,.55)}
+.btn.end{background:rgba(255,69,58,.18);border-color:rgba(255,69,58,.55);color:#ff453a}
+@media (prefers-color-scheme:light){.btn.hold{box-shadow:0 0 0 3px rgba(0,0,0,.06),0 0 14px rgba(0,0,0,.12);border-color:rgba(0,0,0,.25)}}
+.btn{transition:background .2s,box-shadow .2s,color .2s}
+.strip{display:flex;align-items:center;flex-wrap:wrap;min-height:22px;margin:10px 0;padding:6px 0;border-top:.5px solid var(--line);border-bottom:.5px solid var(--line)}
+.strip i{width:8px;height:8px;border-radius:50%;display:inline-block;margin:2px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tag{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;border-radius:12px;border:.5px solid var(--line);background:var(--card);cursor:pointer;color:var(--tx);font:inherit}
+.tag b{font-size:17px;font-weight:600}
+.tag span{font-size:11px;color:var(--sub)}
+.tag:active,.btn:active{transform:scale(.96)}
+.plain{width:100%;margin-top:8px;padding:8px;border-radius:12px;border:.5px dashed var(--line);background:transparent;color:var(--sub);font:inherit;font-size:13px;cursor:pointer}
+.pair{display:flex;gap:8px;margin-top:8px}
+.pair .plain{margin:0;flex:1}
+.speak{flex:1;border-radius:12px;font-size:13px;padding:8px}
+.after{min-height:0;margin-top:10px;opacity:0;transition:opacity .25s;pointer-events:none}
+.ask{font-size:12px;margin-bottom:7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:16px;cursor:pointer;background:transparent;white-space:nowrap}
+.mini{display:flex;gap:16px;margin-top:8px}
+.nav3{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:12px}.nav3 span{font-weight:600}
+.seg{display:flex;background:var(--chip);border-radius:9px;padding:2px;font-size:12px;margin:0 auto 14px;width:200px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:7px;color:var(--sub);cursor:pointer}.seg .on{background:var(--card);color:var(--tx);box-shadow:0 0 0 .5px var(--line)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cards .card{margin:0}.k{font-size:11px;color:var(--sub)}.v{font-size:22px;font-weight:600;line-height:1.2}
+.tl{position:relative;height:22px;margin:4px 0 2px}.tl:before{content:'';position:absolute;left:0;right:0;top:11px;height:1px;background:var(--line)}
+.tl i{position:absolute;top:7px;width:9px;height:9px;border-radius:50%;margin-left:-4px}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.arow{display:flex;justify-content:space-between;font-size:13px;margin-top:10px}
+.nrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0;border-bottom:.5px solid var(--line)}
+.nrow b{margin-right:8px}
+.after.on{opacity:1;pointer-events:auto}
+.pk2{display:flex;justify-content:center;gap:30px;width:100%}
+.pkc{position:relative;text-align:center}.pkc small{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.pkb{border:0;background:none;color:var(--tx);font:inherit;font-size:16px;font-weight:600;padding:1px 2px 3px;border-bottom:.5px solid var(--line);cursor:pointer;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.pkb:after{content:' ▾';font-size:10px;color:var(--sub);font-weight:400}.pkb.empty{color:var(--sub);font-weight:400}
+.pkc .menu{left:50%;right:auto;width:210px;transform:translateX(-50%)}
+.menu{background:#fff!important}
+@media (prefers-color-scheme:dark){.menu{background:#1f1f23!important;border-color:rgba(255,255,255,.1)!important}.sheet2{background:#1a1a1d!important}}
+.actNote{font-size:12px;color:var(--sub);margin-top:4px}.actNote.add{color:var(--mut)}
+.ring{width:124px;height:124px;border-width:1.5px;margin:14px auto 8px}
+.ring.run{border-color:rgba(168,230,198,.55);box-shadow:0 0 22px rgba(168,230,198,.16)}
+.ring.paused{border-color:rgba(255,255,255,.35)}
+.clock{font-size:30px;font-weight:200;opacity:.75}
+.btn{border-radius:20px}
+.ctl .btn{background:var(--card)}
+.btn.go{background:rgba(168,230,198,.1);border-color:rgba(168,230,198,.4);color:#A8E6C6}
+.btn.end{background:rgba(242,165,163,.12);border-color:rgba(242,165,163,.5);color:#F2A5A3}
+.strip{justify-content:center;border-color:var(--line)}.strip i{width:6px;height:6px}
+.halves{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.half{border-radius:16px;padding:9px 7px}.half.a{background:linear-gradient(180deg,rgba(242,165,163,.06),rgba(242,165,163,.015))}.half.t{background:linear-gradient(180deg,rgba(168,230,198,.06),rgba(168,230,198,.015))}
+.half h4{margin:0 0 7px;text-align:center;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}.half.a h4{color:#F2A5A3}.half.t h4{color:#A8E6C6}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.lb{position:relative;border-radius:12px;padding:8px 0 8px;text-align:center;background:var(--card);border:.5px solid var(--line);color:var(--tx);font:inherit;cursor:pointer;width:100%}
+.lb b{display:block;font-size:14px;font-weight:600}.lb span{display:block;font-size:9.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
+.lb i{position:absolute;left:30%;right:30%;bottom:-.5px;height:2px;border-radius:2px}
+.lb:active{transform:scale(.96)}.lb.e{border-style:dashed;color:var(--mut)}.lb.e b{font-weight:300;color:var(--mut)}
+.pair .plain,.speak{border-radius:20px}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:calc(100% - 28px);max-width:340px;display:flex;justify-content:space-around;padding:7px 0;border-radius:18px;background:rgba(30,30,34,.72);border:.5px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:30}
+@media (prefers-color-scheme:light){.tabbar{background:rgba(255,255,255,.8);border-color:rgba(0,0,0,.08)}}
+.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--sub);font:inherit;font-size:10px;width:64px;cursor:pointer;padding:2px 0}
+.tabbar button.on{color:var(--tx)}.tabbar svg{width:20px;height:20px}
+#suBack,#stBack,#stTonight,#toTap{display:none}
+.nav3{justify-content:center}
+.acard,.card{background:var(--card)}
+.seg2 .on,.seg .on{background:rgba(255,255,255,.1)}
+.cnt{text-align:center;margin-top:14px;font-size:12px;color:var(--mut)}
+.navbar{display:flex;gap:8px;margin-top:8px}.navbar button{flex:1;padding:11px 0;border-radius:12px;border:.5px solid var(--line);background:var(--card);color:var(--tx);font:inherit;font-size:14px;cursor:pointer}
+.navbar button:active{transform:scale(.97)}
+.nav3{font-size:15px}.nav3 .link{font-size:15px;padding:8px 4px;color:var(--acc)}
+select.area{text-align:center;text-align-last:center}
+.mi{justify-content:center;position:relative;text-align:center}.mi b{position:absolute;right:8px;margin:0}
+.actNote{font-size:12px;color:var(--sub);text-align:center;margin-top:2px;cursor:pointer;min-height:16px;max-width:88%}
+.actNote.add{color:var(--acc)}
+.noteRow{display:flex;gap:6px;width:88%;margin-top:4px}.noteRow input{flex:1;min-width:0;border:0;border-radius:8px;background:var(--chip);color:var(--tx);font:inherit;font-size:13px;padding:7px 10px;outline:none}
+.cw{width:24px;height:24px;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden;cursor:pointer}
+.cw input{position:absolute;inset:-6px;opacity:0;cursor:pointer;width:40px;height:40px}
+.chip.plus{color:var(--acc);border:.5px dashed var(--acc)}
+.pkIn{display:flex;gap:6px;margin-top:6px}.pkIn input{flex:1;min-width:0;border:0;border-radius:8px;background:var(--chip);color:var(--tx);font:inherit;font-size:13px;padding:7px 10px;outline:none}
+.yn{display:flex;gap:6px;margin:6px 0 2px}.yn button{flex:1;padding:10px 0;border-radius:10px;border:.5px solid var(--line);background:var(--chip);color:var(--tx);font:inherit;font-size:14px;cursor:pointer}
+.yn .vYes{color:#8fe3a8}.yn .vPartial{color:#ffe08a}.yn .vNo{color:#ff9b94}
+.yn .vYes.on{background:rgba(143,227,168,.16);border-color:#8fe3a8}.yn .vPartial.on{background:rgba(255,224,138,.14);border-color:#ffe08a}.yn .vNo.on{background:rgba(255,155,148,.15);border-color:#ff9b94}
+.q{font-size:13px;margin-top:12px}
+.doWrap{position:relative;width:88%}
+.actBtn{width:100%;border:0;border-bottom:.5px solid var(--line);background:transparent;color:var(--tx);font:inherit;font-size:15px;padding:6px 2px;text-align:center;cursor:pointer}
+.actBtn.empty{color:var(--mut);font-size:13px}.car2{color:var(--sub);font-size:11px}
+.menu{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--card);border:.5px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.35);padding:6px;margin-top:4px;text-align:left;max-height:320px;overflow:auto}
+.mi{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}.mi:hover{background:var(--chip)}.mi.on{color:var(--acc)}
+.mi b{margin-left:auto;color:var(--mut);font-weight:400;padding:0 4px;font-size:15px}
+.mi.none{color:var(--sub);font-size:13px}
+.newrow{display:flex;gap:6px;padding:6px 4px 2px}.newrow input{flex:1;min-width:0;border:0;border-radius:8px;background:var(--chip);color:var(--tx);font:inherit;font-size:14px;padding:7px 10px;outline:none}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
+.sheet2{width:100%;max-width:400px;background:var(--card);border-radius:16px 16px 0 0;padding:14px 16px 22px;max-height:82vh;overflow:auto}
+.sheet2 .t2{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px;margin-bottom:4px}
+.drow{display:flex;gap:10px;align-items:center;padding:9px 2px;border-bottom:.5px solid var(--line);cursor:pointer;font-size:13.5px}
+.drow .tm{color:var(--sub);min-width:62px;font-variant-numeric:tabular-nums}.drow .nt{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip{cursor:pointer}#count{cursor:pointer}
+.tl i{cursor:pointer}
+.step{display:flex;align-items:center;gap:10px}.step button{width:32px;height:32px;border-radius:9px;border:.5px solid var(--line);background:var(--chip);color:var(--tx);font:inherit;font-size:17px;cursor:pointer}
+.step span{min-width:110px;text-align:center;font-weight:600}
+.cyc{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:9px 12px}
+.cyc .l{font-size:11px;color:var(--sub)}
+.cline{position:relative;height:26px;margin:6px 4px 0}.cline:before{content:'';position:absolute;left:0;right:0;top:12px;height:2px;background:var(--line)}
+.cline i{position:absolute;top:8px;width:10px;height:10px;border-radius:50%;margin-left:-5px;background:var(--acc)}
+.cline .now{position:absolute;top:4px;width:2px;height:18px;background:var(--acc);margin-left:-1px}
+.wks{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin:0 0 4px}
+.sec2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:16px 0 7px}
+.acard{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:7px;cursor:pointer}
+.acard.open{cursor:default;box-shadow:0 0 0 1px rgba(10,132,255,.45)}
+.acard .h{display:flex;justify-content:space-between;font-weight:600;font-size:14px}.acard .h span{font-weight:400;font-size:12px;color:var(--sub)}
+.acard .s{font-size:12px;color:var(--sub);margin-top:1px}
+.fld{display:block;background:var(--chip);border-radius:9px;padding:6px 10px;margin-top:6px}
+.fld small{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--sub)}
+.fld input{width:100%;border:0;background:transparent;color:var(--tx);font:inherit;font-size:14px;outline:none;padding:1px 0}
+.fld.big input{font-size:16px;font-weight:600}
+.fld input[type=date]{color-scheme:light dark}
+.tsel{display:flex;gap:5px;margin:8px 0 6px}
+.tsel button{flex:1;height:32px;border-radius:8px;border:0;background:var(--chip);color:var(--sub);font:inherit;font-weight:700;font-size:12px;cursor:pointer}
+.pk{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:4px 10px;border-radius:14px;margin:3px 5px 0 0}
+.pk b{cursor:pointer;opacity:.65;font-weight:400}
+.addp{display:flex;align-items:center;background:var(--chip);border-radius:9px;padding:0 10px;margin-top:8px}
+.addp input{flex:1;border:0;background:transparent;color:var(--tx);font:inherit;font-size:13px;padding:8px 0;outline:none}
+.addp span{font-size:11px;color:var(--mut)}
+.danger{display:block;margin:10px auto 0;color:#ff453a;background:none;border:0;font:inherit;font-size:13px;cursor:pointer}
+.tchip{display:inline-block;font:inherit;font-size:12.5px;padding:5px 11px;border-radius:15px;margin:0 6px 6px 0;border:0;cursor:pointer}
+.sw{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.sw span{width:24px;height:24px;border-radius:50%;cursor:pointer}.sw .on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tx)}
+.rowb{display:flex;gap:8px;margin-top:10px;align-items:center}
+.seg2{display:flex;background:var(--chip);border-radius:9px;padding:2px;font-size:12px;margin-top:8px}.seg2 span{flex:1;text-align:center;padding:5px 0;border-radius:7px;color:var(--sub);cursor:pointer}.seg2 .on{background:var(--card);color:var(--tx)}
+
+.btn{border:.5px solid var(--line);background:var(--card);color:var(--tx);border-radius:10px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--sub)}
+.notebox{display:none;margin-top:8px}
+.notebox.on{display:flex;gap:6px}
+.notebox input{flex:1;border:.5px solid var(--line);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;outline:none}
+.ctl{display:flex;gap:8px;margin-top:12px}
+.ctl .btn{flex:1}
+.foot{display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:var(--mut)}
+.link{background:none;border:0;color:var(--sub);font:inherit;font-size:12px;cursor:pointer;padding:0}
+.hint{font-size:11px;color:var(--mut);text-align:center;margin-top:4px;min-height:14px}
+h2{font-size:17px;font-weight:600;margin:4px 0 2px}
+.sec{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin:16px 0 6px}
+.card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.pill{font-size:10px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--sub);margin-left:6px}
+.pill.s{background:#FAEEDA;color:#854F0B}
+.card textarea,.card input[type=text]{width:100%;border:0;border-top:.5px solid var(--line);background:transparent;color:var(--tx);font:inherit;font-size:13px;padding:6px 0;outline:none;resize:none}
+.add input{width:100%;border:0;background:transparent;color:var(--tx);font:inherit;font-size:13px;padding:2px 0;outline:none}
+.card label{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px;margin-top:4px}
+.dot{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:5px 0;border-bottom:.5px solid var(--line);cursor:pointer}
+.dot .t{color:var(--sub);min-width:62px;font-variant-numeric:tabular-nums}
+.dot .st{margin-left:auto;color:var(--mut)}
+.rep{font-size:13px;padding:4px 0}
+.rep b{font-weight:600;margin-right:6px}
+.muted{color:var(--sub);font-size:12px}
+.hide{display:none}
+select.area{appearance:none;-webkit-appearance:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="tapView">
+  <div class="top">
+    <div class="pk2">
+      <div class="pkc"><small>Area</small><button id="areaBtn" class="pkb"></button><div id="areaMenu" class="menu" style="display:none"></div></div>
+      <div class="pkc"><small>Task</small><button id="actBtn" class="pkb empty">None</button><div id="actMenu" class="menu" style="display:none"></div></div>
+    </div>
+    <div id="actNote" class="actNote"></div>
+    <input id="area" type="hidden"><input id="act" type="hidden">
+  </div>
+  <div id="ring" class="ring">
+    <div id="clock" class="clock">--:--</div>
+    <div id="timer" class="timer"></div>
+  </div>
+
+  <div class="ctl">
+    <button class="btn" id="startBtn">Start</button>
+    <button class="btn" id="pauseBtn">Pause</button>
+    <button class="btn" id="stopBtn">Stop</button>
+  </div>
+  <div id="strip" class="strip" aria-label="Today's dots"></div>
+
+  <div id="grid" class="grid"></div>
+  <div class="pair">
+    <button id="plain" class="plain">Dot without a tag</button>
+    <button id="speakBtn" class="btn speak">🎙 Speak</button>
+  </div>
+
+  <div id="after" class="after">
+    <div class="ask"><span id="askTag"></span> · what was it?</div>
+    <div id="chips" class="chips"></div>
+    <div class="mini"><button class="link" id="starBtn">☆ Revisit tonight</button><button class="link" id="undoBtn">Undo</button></div>
+  </div>
+  <div id="notebox" class="notebox">
+    <input id="noteIn" placeholder="What happened?" aria-label="Note">
+    <button class="btn" id="noteSave">Save</button>
+  </div>
+  <div id="hint" class="hint"></div>
+
+  <div class="cnt"><span id="count">0 dots today</span></div>
+</div>
+
+<nav class="tabbar">
+  <button id="toSetup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
+  <button id="toDots" class="on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/></svg>Dots</button>
+  <button id="toStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>Stats</button>
+  <button id="toTonight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>Tonight</button>
+</nav>
+<div id="dotEd" class="ov"><div class="sheet2" id="dotEdBody"></div></div>
+<div id="chk" class="ov"><div class="sheet2" id="chkBody"></div></div>
+
+<div id="setupView" class="hide">
+  <div class="nav3"><span style="width:60px"></span><span>This cycle</span><button class="link" id="suBack">Dots ›</button></div>
+  <div id="suBody"><div class="muted" style="text-align:center">Loading…</div></div>
+</div>
+
+<div id="statsView" class="hide">
+  <div class="nav3"><button class="link" id="stBack">‹ Dots</button><span>Stats</span><button class="link" id="stTonight">Tonight ›</button></div>
+  <div class="seg" id="seg"><span data-r="today" class="on">Today</span><span data-r="week">Week</span><span data-r="cycle">Cycle</span></div>
+  <div id="stBody"><div class="muted" style="text-align:center">Loading…</div></div>
+</div>
+
+<div id="tonightView" class="hide">
+  <div class="row"><button class="link" id="toTap">‹ Dots</button><button class="link" id="docBtn">Open as document</button></div>
+  <h2>Tonight · five-minute revision</h2>
+  <div class="muted">Pick a moment, replay it as the person who has already done it, then write one if-then.</div>
+
+  <div class="sec">Moments to revisit</div>
+  <div id="moments"></div>
+  <div class="card add"><input id="addIn" placeholder="Add a moment you want to revisit" aria-label="Add a moment"></div>
+
+  <div class="sec">Today's dots · tap one to add it</div>
+  <div id="todayList"></div>
+
+  <div class="sec">Notes you keep writing · last 7 days</div>
+  <div id="repeated"></div>
+
+  <div class="sec">By tag, in time order</div>
+  <div id="bytag"></div>
+</div>
+
+</div>
+<script>
+let S={tags:[],areas:[],today:[],session:{}},last=null,hideT=null,pending={};
+const $=id=>document.getElementById(id);
+// Inside Google (Apps Script page) we call the server directly; in the installed app we call the API with this device's key.
+const IN_GAS=typeof google!=='undefined'&&google.script&&google.script.run;
+const CONN=(()=>{try{return JSON.parse(localStorage.getItem('dotsConn')||'null')}catch(e){return null}})();
+const run=(fn,...a)=>IN_GAS?new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a))
+  :!CONN?Promise.reject(new Error('Not connected')):fetch(CONN.url,{method:'POST',body:JSON.stringify({k:CONN.key,fn,args:a})})
+    .then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error);return j.result});
+const isNet=e=>!navigator.onLine||(e&&(e.name==='TypeError'||/fetch|network|load failed/i.test(e.message||'')));
+// ---------- offline: dots tapped without signal wait on this device ----------
+const Qget=()=>{try{return JSON.parse(localStorage.getItem('dotsQ')||'[]')}catch(e){return[]}};
+const Qset=q=>{try{localStorage.setItem('dotsQ',JSON.stringify(q))}catch(e){}};
+let flushing=false;
+async function flushQ(){if(flushing||IN_GAS)return;let q=Qget();if(!q.length)return;flushing=true;
+  try{while(q.length){const x=q[0];await run('logDot',x.area,x.activity,x.tag,x.ts,x.note);q.shift();Qset(q)}hint('Offline dots sent',2000);refresh()}
+  catch(e){}finally{flushing=false}}
+window.addEventListener('online',flushQ);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DARK=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+function pastel(h){const m=/^#?([0-9a-f]{6})$/i.exec(String(h||''));if(!m||!DARK)return h;const n=parseInt(m[1],16);
+  return '#'+[n>>16&255,n>>8&255,n&255].map(c=>Math.round(c+(255-c)*.38)).map(c=>c.toString(16).padStart(2,'0')).join('')}
+function soft(tags){(tags||[]).forEach(t=>{if(!t.raw){t.raw=t.color;t.color=pastel(t.color)}});return tags}
+const color=t=>(S.tags.find(x=>x.key===t)||{color:'#b3b3b3'}).color;
+const hint=(m,ms)=>{$('hint').textContent=m||'';if(ms)setTimeout(()=>{if($('hint').textContent===m)$('hint').textContent=''},ms)};
+
+function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/i,'');
+  const s=S.session;paintCtl();if(!s||!s.id){$('timer').textContent='';return}
+  const end=s.pausedAt||Date.now(),ms=end-s.start-s.pausedMs,m=Math.floor(ms/60000),h=Math.floor(m/60);
+  $('timer').textContent=(s.pausedAt?'paused ':'')+(h?h+':':'')+String(m%60).padStart(h?2:1,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')}
+
+function drawStrip(){const st=$('strip');st.innerHTML='';
+  S.today.forEach((d,i)=>{const e=document.createElement('i');e.style.background=color(d.tag);
+    const g=typeof d.gap==='number'?d.gap:0;e.style.marginLeft=(i?Math.min(40,4+g/3):0)+'px';e.title=d.time+' '+(d.tag||'');st.appendChild(e)});
+  $('count').textContent=S.today.length+(S.today.length===1?' dot':' dots')+' today'}
+
+function buildGrid(){const A=S.tags.filter(t=>t.side!=='Toward'),T=S.tags.filter(t=>t.side==='Toward'),rows=Math.max(1,Math.ceil(A.length/2),Math.ceil(T.length/2));
+  const cell=t=>`<button class="lb tag" data-k="${esc(t.key)}"><b style="color:${t.color}">${esc(t.short)}</b><span>${esc(t.key)}</span><i style="background:${t.color};box-shadow:0 0 8px ${t.color}aa"></i></button>`;
+  const fill=(L,side)=>L.map(cell).join('')+Array(rows*2-L.length).fill(`<button class="lb e" data-side="${side}" title="Add a tag"><b>+</b><span>&nbsp;</span></button>`).join('');
+  $('grid').className='halves';$('grid').innerHTML=`<div class="half a"><h4>Away</h4><div class="g2">${fill(A,'Away')}</div></div><div class="half t"><h4>Toward</h4><div class="g2">${fill(T,'Toward')}</div></div>`;
+  document.querySelectorAll('#grid .tag').forEach(b=>b.onclick=()=>tap(b.dataset.k));
+  document.querySelectorAll('#grid .lb.e').forEach(b=>b.onclick=()=>{if(S.tags.length>=12)return hint('12 tags is the most. Remove one in Setup first.',3000);editT='';newSide=b.dataset.side;show('setupView')})}
+
+function tap(tag,quiet){
+  if(navigator.vibrate)navigator.vibrate(15);
+  const now=Date.now(),prev=S.today[S.today.length-1];
+  const d={tmp:now,ts:now,time:new Date(now).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:$('area').value,activity:$('act').value,tag:tag||'',note:'',gap:prev?Math.round((now-prev.ts)/60000):0};
+  S.today.push(d);last=d;drawStrip();if(!quiet)showAfter(d.tag);
+  const queue=()=>{const q=Qget();q.push({id:now,area:d.area,activity:d.activity,tag:d.tag,ts:now,note:''});Qset(q);d.queued=now;hint('No signal · kept on this device',2500);return d};
+  if(!IN_GAS&&!navigator.onLine){pending[now]=Promise.resolve(queue());return}
+  pending[now]=run('logDot',d.area,d.activity,d.tag).then(r=>{Object.assign(d,r.dot);delete d.tmp;
+    if(r.suggestion)hint('Added to tonight: '+r.suggestion,6000);return d}).catch(e=>{if(!IN_GAS&&isNet(e))return queue();hint('Not saved: '+e.message);S.today.splice(S.today.indexOf(d),1);drawStrip()});
+}
+
+function showAfter(tag){const c=color(tag);$('askTag').textContent=tag||'Dot';$('askTag').parentNode.style.color=tag?c:'var(--sub)';
+  const list=((S.chips||{})[$('area').value]||{})[tag]||[];
+  $('chips').innerHTML=list.map(x=>`<button class="chip" style="color:${c};border:.5px solid ${c}88;background:${c}22">${esc(x)}</button>`).join('')+(tag?'<button class="chip plus" id="pkPlus">+</button>':'');
+  $('chips').style.display=tag?'flex':'none';
+  $('chips').querySelectorAll('.chip:not(.plus)').forEach(b=>b.onclick=()=>{hideAfter();noteLast(b.textContent)});
+  if($('pkPlus'))$('pkPlus').onclick=()=>{clearTimeout(hideT);$('chips').innerHTML=`<div class="pkIn" style="width:100%"><input id="pkNew" maxlength="12" placeholder="New quick pick (12)"><button class="btn" id="pkAdd">Add</button></div>`;
+    const add=()=>{const v=$('pkNew').value.trim();if(!v)return;const area=$('area').value;S.chips[area]=S.chips[area]||{};const l=S.chips[area][tag]=S.chips[area][tag]||[];if(l.indexOf(v)<0)l.push(v);
+      hideAfter();noteLast(v);run('addPick',area,tag,v).catch(e=>hint(e.message,4000))};
+    $('pkAdd').onclick=add;$('pkNew').onkeydown=e=>{if(e.key==='Enter')add()};setTimeout(()=>$('pkNew').focus(),0)};
+  $('after').classList.add('on');$('notebox').classList.remove('on');clearTimeout(hideT);if(S.chipSecs>0)hideT=setTimeout(hideAfter,S.chipSecs*1000)}
+function hideAfter(){clearTimeout(hideT);$('after').classList.remove('on')}
+function noteQueued(d,txt){const q=Qget(),x=q.find(y=>y.id===d.queued);if(x){x.note=txt;Qset(q)}d.note=txt}
+async function noteLast(txt){if(!last)return;const d=await saved(last);if(!d)return;if(d.queued)return noteQueued(d,txt);d.note=txt;
+  run('addNote',d.row,txt).then(()=>hint('Noted: '+txt,1500)).catch(e=>hint('Note not saved: '+e.message))}
+async function saved(d){return d.tmp?await pending[d.tmp]:d}
+
+$('speakBtn').onclick=()=>{hideAfter();
+  // A note belongs to the dot you just made; if there isn't a recent one, Speak makes a dot without a tag first.
+  if(!last||Date.now()-last.ts>5*60000)tap('',true);
+  $('notebox').classList.add('on');$('noteIn').value='';$('noteIn').focus();listen()};
+$('noteSave').onclick=saveNote;
+$('noteIn').onkeydown=e=>{if(e.key==='Enter')saveNote();if(e.key==='Escape')$('notebox').classList.remove('on')};
+async function saveNote(){const txt=$('noteIn').value.trim();$('notebox').classList.remove('on');if(!txt||!last)return;
+  const d=await saved(last);if(!d)return;if(d.queued)return noteQueued(d,txt);d.note=txt;run('addNote',d.row,txt).then(()=>hint('Note saved',1500)).catch(e=>hint('Note not saved: '+e.message))}
+
+// ---------- what I'm doing ----------
+function setAct(v){$('act').value=v||'';$('actBtn').textContent=v||'None';$('actBtn').classList.toggle('empty',!v);drawActNote()}
+function setArea(a){$('area').value=a||'';$('areaBtn').textContent=a||'Pick an area'}
+function detailNow(){const v=$('act').value,a=$('area').value;return v?(((S.doingNotes||{})[a]||{})[v]||''):(S.detail||'')}
+function drawActNote(edit){const v=$('act').value,a=$('area').value,n=detailNow(),el=$('actNote');
+  if(edit){el.className='noteRow';el.onclick=null;el.innerHTML=`<input id="anIn" maxlength="140" value="${esc(n)}" placeholder="${v?'Exactly what you\'re practising':'Details for right now'}"><button class="btn" id="anOk">OK</button>`;
+    const ok=()=>{const t=$('anIn').value.trim();
+      if(v){S.doingNotes=S.doingNotes||{};(S.doingNotes[a]=S.doingNotes[a]||{})[v]=t;run('setDoingNote',a,v,t).then(r=>{S.doingNotes=r}).catch(e=>hint(e.message,4000))}
+      else{S.detail=t;run('setDetail',t).catch(e=>hint(e.message,4000))}
+      drawActNote()};
+    $('anOk').onclick=ok;$('anIn').onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')drawActNote()};setTimeout(()=>$('anIn').focus(),0);return}
+  el.className='actNote'+(n?'':' add');el.textContent=n?n+'  ✎':'+ details (optional)';el.onclick=e=>{e.stopPropagation();drawActNote(true)}}
+function drawMenu(){const area=$('area').value,list=(S.doing||{})[area]||[],cur=$('act').value;
+  $('actMenu').innerHTML=`<div class="mi none ${cur?'':'on'}" data-v="">None</div>`+list.map(x=>`<div class="mi ${x===cur?'on':''}" data-v="${esc(x)}"><span>${esc(x)}</span><b data-x="${esc(x)}" title="Remove from list">×</b></div>`).join('')+
+    `<div class="newrow"><input id="newAct" maxlength="60" placeholder="New task…"><button class="btn" id="newActAdd">Add</button></div>`;
+  $('actMenu').querySelectorAll('.mi').forEach(m=>m.onclick=e=>{if(e.target.dataset.x!=null)return;pickAct(m.dataset.v)});
+  $('actMenu').querySelectorAll('.mi b').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;S.doing[area]=list.filter(y=>y!==x);drawMenu();run('removeDoing',area,x).then(r=>{S.doing=r})});
+  const add=()=>{const v=$('newAct').value.trim();if(v)pickAct(v)};
+  $('newActAdd').onclick=add;$('newAct').onkeydown=e=>{if(e.key==='Enter')add();if(e.key==='Escape')closeMenu()}}
+function pickAct(v){setAct(v);closeMenu();const area=$('area').value;run('rememberPick',area,v||'').catch(()=>{});if(!v)return;
+  S.doing[area]=[v].concat(((S.doing||{})[area]||[]).filter(y=>y.toLowerCase()!==v.toLowerCase()));
+  run('addDoing',area,v).then(r=>{S.doing=r}).catch(e=>hint(e.message,4000))}
+function closeMenu(){$('actMenu').style.display='none';$('areaMenu').style.display='none'}
+$('actBtn').onclick=e=>{e.stopPropagation();if($('actMenu').style.display==='none'){closeMenu();drawMenu();$('actMenu').style.display='block'}else closeMenu()};
+$('actMenu').onclick=e=>e.stopPropagation();$('areaMenu').onclick=e=>e.stopPropagation();
+function drawAreaMenu(){const cur=$('area').value;
+  $('areaMenu').innerHTML=S.areas.map(a=>`<div class="mi ${a===cur?'on':''}" data-v="${esc(a)}">${esc(a)}</div>`).join('')+
+    `<div class="newrow"><input id="newArea" maxlength="40" placeholder="New area…"><button class="btn" id="newAreaAdd">Add</button></div>`;
+  $('areaMenu').querySelectorAll('.mi').forEach(m=>m.onclick=()=>pickArea(m.dataset.v));
+  const add=()=>{const v=$('newArea').value.trim();if(!v)return;if(S.areas.indexOf(v)<0)S.areas.push(v);pickArea(v);
+    run('saveArea','',v,'','').then(()=>reinit()).catch(e=>hint(e.message,4000))};
+  $('newAreaAdd').onclick=add;$('newArea').onkeydown=e=>{if(e.key==='Enter')add();if(e.key==='Escape')closeMenu()}}
+function pickArea(a){closeMenu();if(a===$('area').value)return;setArea(a);if(((S.doing||{})[a]||[]).indexOf($('act').value)<0)setAct('');else drawActNote();run('rememberPick',a,$('act').value).catch(()=>{})}
+$('areaBtn').onclick=e=>{e.stopPropagation();if($('areaMenu').style.display==='none'){closeMenu();drawAreaMenu();$('areaMenu').style.display='block'}else closeMenu()};
+document.addEventListener('click',closeMenu);
+
+// ---------- fix a dot ----------
+let edArmed=false;
+function applyToday(t){S.today=t||[];last=S.today[S.today.length-1]||null;drawStrip()}
+function closeEd(){$('dotEd').classList.remove('on')}
+$('dotEd').onclick=e=>{if(e.target.id==='dotEd')closeEd()};
+function openDotList(){if(!S.today.length){hint('No dots yet today',1500);return}
+  const L=S.today.slice().reverse();
+  $('dotEdBody').innerHTML=`<div class="t2">Today's dots<button class="link" id="edX">Close</button></div><div class="muted" style="margin-bottom:6px">Tap one to change its tag or note, or to delete it.</div>`+
+    L.map((d,i)=>`<div class="drow" data-i="${i}"><span class="tm">${esc(d.time)}</span><span style="color:${color(d.tag)};font-weight:600;white-space:nowrap">${esc(d.tag||'No tag')}</span><span class="nt">${esc([d.activity||d.area,d.note].filter(String).join(' — '))}</span></div>`).join('');
+  $('dotEd').classList.add('on');$('edX').onclick=closeEd;
+  $('dotEdBody').querySelectorAll('.drow').forEach(r=>r.onclick=()=>openDotEd(L[+r.dataset.i],openDotList))}
+function openDotEd(d,back,after){edArmed=false;let tag=d.tag||'';
+  const draw=()=>{$('dotEdBody').innerHTML=`<div class="t2"><span>${esc(d.time)} · ${esc(d.area||'')}</span><button class="link" id="edBack">${back?'‹ Back':'Close'}</button></div>
+    <div class="muted">${esc(d.activity||'')}</div>
+    <div class="tsel" style="flex-wrap:wrap">${S.tags.map(t=>`<button data-t="${esc(t.key)}" style="${t.key===tag?`background:${t.color}44;color:${t.color};box-shadow:0 0 0 1px ${t.color}`:''}">${esc(t.short)}</button>`).join('')}<button data-t="" style="${!tag?'box-shadow:0 0 0 1px var(--sub);color:var(--tx)':''}">none</button></div>
+    <div style="font-size:12px;color:${color(tag)}">${esc(tag||'No tag')}</div>
+    <div>${(((S.chips||{})[d.area]||{})[tag]||[]).map(x=>`<button class="chip edpk" style="color:${color(tag)};border:.5px solid ${color(tag)}88;background:${color(tag)}22;margin:6px 6px 0 0">${esc(x)}</button>`).join('')}</div>
+    <label class="fld"><small>Note</small><input id="edNote" value="${esc(d.note||'')}" placeholder="Optional"></label>
+    ${tag?'<button class="link" id="edKeep" style="color:var(--acc);margin-top:6px">+ Save this note as a quick pick</button>':''}
+    <div class="rowb"><button class="danger" id="edDel" style="margin:0">${edArmed?'Tap again to delete':'Delete dot'}</button><span style="flex:1"></span><button class="btn" id="edSave">Save</button></div>`;
+    $('edBack').onclick=()=>back?back():closeEd();
+    $('dotEdBody').querySelectorAll('.edpk').forEach(b=>b.onclick=()=>{$('edNote').value=b.textContent});
+    if($('edKeep'))$('edKeep').onclick=()=>{const v=$('edNote').value.trim().slice(0,12);if(!v)return hint('Type the note first',1500);
+      S.chips[d.area]=S.chips[d.area]||{};const l=S.chips[d.area][tag]=S.chips[d.area][tag]||[];if(l.indexOf(v)<0)l.push(v);d._note=$('edNote').value;draw();$('edNote').value=d._note;
+      run('addPick',d.area,tag,v).catch(e=>hint(e.message,4000))};
+    $('dotEdBody').querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{d._note=$('edNote').value;tag=b.dataset.t;draw();$('edNote').value=d._note});
+    $('edSave').onclick=async()=>{const note=$('edNote').value;closeEd();const x=d.tmp?await saved(d):d;
+      run('editDot',x.row,tag,note).then(r=>{applyToday(r.today);hint('Dot updated',1500);if(after)after()}).catch(e=>hint(e.message,4000))};
+    $('edDel').onclick=async()=>{if(!edArmed){edArmed=true;$('edDel').textContent='Tap again to delete';return}
+      closeEd();const x=d.tmp?await saved(d):d;run('deleteDot',x.row).then(r=>{applyToday(r.today);hint('Dot deleted',1500);if(after)after()}).catch(e=>hint(e.message,4000))}};
+  draw();$('dotEd').classList.add('on')}
+$('strip').onclick=openDotList;$('count').onclick=openDotList;
+
+// ---------- setup ----------
+let newSide='Away';let U=null,openA=null,selT=null,editT=null,cycEdit=false,dirty=false,armed='';
+const SW=['#BA7517','#E24B4A','#D85A30','#D4537E','#878787','#7F77DD','#1D9E75','#378ADD','#639922','#5F5E5A','#F2C94C','#2DC4C4','#9B51E0','#FF7AB6','#8D6E63','#FFFFFF'];
+const fmt=k=>{if(!k)return'';const d=new Date(k+'T12:00');return d.toLocaleDateString([], {month:'short',day:'numeric'})};
+const days=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/86400000);
+const addDays=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+$('toSetup').onclick=()=>show('setupView');$('suBack').onclick=()=>show('tapView');
+function loadSetup(){run('getSetup').then(x=>{soft(x.tags);U=x;if(!selT&&U.tags[0])selT=U.tags[0].key;drawSetup()}).catch(e=>$('suBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+function apply(p){dirty=true;return p.then(x=>{soft(x.tags);U=x;drawSetup()}).catch(e=>hint2(e.message))}
+function hint2(m){const h=$('suHint');if(h){h.textContent=m;setTimeout(()=>{if(h.textContent===m)h.textContent=''},4000)}}
+function tcol(k){return(U.tags.find(t=>t.key===k)||{color:'#888'}).color}
+function drawSetup(){
+  const c=U.cycle,len=c.start&&c.end?days(c.start,c.end)+1:84,wk=c.start?Math.floor(days(c.start,U.today)/7)+1:1,tw=Math.ceil(len/7);
+  const pos=k=>Math.max(0,Math.min(100,days(c.start,k)/(len-1)*100));
+  const wkInfo=k=>{if(!k)return'open';const w=Math.ceil(days(U.today,k)/7);return fmt(k)+(c.end&&k>c.end?' · after cycle':w>0?' · '+w+' wk':' · passed')};
+  let h=`<div class="cyc"><div><div class="l">Cycle</div><div>${c.start?esc(fmt(c.start)+' → '+fmt(c.end)+' · week '+Math.max(1,Math.min(wk,tw))+' of '+tw):'Not set'}</div></div><button class="link" id="cycBtn">${cycEdit?'Close':'Edit'}</button></div>`;
+  if(cycEdit){const n=len===42?'6':len===84?'12':'c';
+    h+=`<div class="acard open" style="margin-top:7px"><div style="display:flex;gap:6px"><label class="fld" style="flex:1"><small>Starts</small><input type="date" id="cS" value="${c.start}"></label><label class="fld" style="flex:1"><small>Ends</small><input type="date" id="cE" value="${c.end}"></label></div>
+      <div class="seg2" id="cLen"><span data-n="84" class="${n==='12'?'on':''}">12 weeks</span><span data-n="42" class="${n==='6'?'on':''}">6 weeks</span><span data-n="0" class="${n==='c'?'on':''}">Custom</span></div>
+      <div class="rowb"><span class="muted" style="flex:1">Goal dates after the end stay as they are.</span><button class="btn" id="cSave">Save</button></div></div>`}
+  else if(c.start){h+=`<div class="cline"><span class="now" style="left:${pos(U.today)}%"></span>${U.areas.filter(a=>a.date&&a.date>=c.start&&a.date<=c.end).map(a=>`<i style="left:${pos(a.date)}%" title="${esc(a.name)}"></i>`).join('')}</div><div class="wks"><span>W1</span><span>W${Math.round(tw/3)}</span><span>W${Math.round(2*tw/3)}</span><span>W${tw}</span></div>`}
+  h+='<div class="sec2">Areas</div>';
+  const list=U.areas.slice();if(openA==='')list.push({name:'',goal:'',date:'',fresh:true});
+  h+=list.map(a=>{const pk=(U.picks[a.name]||{}),n=Object.values(pk).reduce((x,y)=>x+y.length,0);
+    if(a.name!==openA&&!(a.fresh&&openA===''))return `<div class="acard" data-a="${esc(a.name)}"><div class="h">${esc(a.name)}<span>${n} pick${n===1?'':'s'} ›</span></div><div class="s">${esc([a.goal,wkInfo(a.date)].filter(String).join(' · '))}</div></div>`;
+    const sp=pk[selT]||[],col=tcol(selT),tk=U.tags.find(t=>t.key===selT);
+    return `<div class="acard open" id="openCard"><label class="fld big"><small>Area</small><input id="aN" value="${esc(a.name)}" placeholder="Name this area"></label>
+      <label class="fld"><small>Goal</small><input id="aG" value="${esc(a.goal)}" placeholder="One goal for this area"></label>
+      <label class="fld"><small>Goal date · optional</small><input type="date" id="aD" value="${a.date}"></label>
+      ${a.fresh?'<div class="muted" style="margin-top:8px">Name it to save it. Then you can add quick picks.</div>':`<div class="sec2" style="margin:12px 0 0">Quick picks · tap a tag</div>
+      <div class="tsel">${U.tags.map(t=>`<button data-t="${esc(t.key)}" style="${t.key===selT?`background:${t.color}44;color:${t.color};box-shadow:0 0 0 1px ${t.color}`:''}">${esc(t.short)}</button>`).join('')}</div>
+      ${tk?`<div style="font-size:12px;color:${col}">${esc(tk.key)} · in ${esc(a.name)}</div>
+      <div>${sp.map(x=>`<span class="pk" style="background:${col}26;color:${col}">${esc(x)}<b data-p="${esc(x)}">×</b></span>`).join('')||'<span class="muted">None yet.</span>'}</div>
+      <div class="addp"><input id="pIn" maxlength="12" placeholder="Add a quick pick"><span id="pCt">0 / 12</span><button class="btn" id="pAdd" style="margin-left:8px;padding:4px 12px">Add</button></div>`:''}`}
+      <div class="rowb"><button class="danger" id="aDel" style="margin:0">${a.fresh?'Cancel':armed==='a:'+a.name?'Tap again to delete':'Delete area'}</button><span style="flex:1"></span><button class="btn" id="aSave">${a.fresh?'Add area':'Save'}</button></div></div>`}).join('');
+  const tch=t=>`<button class="tchip" data-k="${esc(t.key)}" style="background:${t.color}1f;color:${t.color}">${esc(t.short)} ${esc(t.key)}</button>`;
+  h+=`<button class="link" id="aAdd" style="margin:4px 2px;color:var(--acc);font-size:13px">+ Add area</button>`;
+  ['Away','Toward'].forEach(sd=>{h+=`<div class="sec2" style="color:${sd==='Away'?'#F2A5A3':'#A8E6C6'}">${sd}</div><div>`+U.tags.filter(t=>(t.side||'Away')===sd).map(tch).join('')+
+    (U.tags.length<12?`<button class="tchip" data-k="" data-side="${sd}" style="background:none;color:var(--acc)">+ Add</button>`:'')+'</div>'});
+  if(editT!==null){const t0=U.tags.find(x=>x.key===editT),t=t0?Object.assign({},t0,{color:t0.raw||t0.color}):{key:'',short:'',color:SW[U.tags.length%SW.length],side:newSide||'Away'};
+    h+=`<div class="acard open" id="tagEd" data-c="${t.color}" data-side="${t.side||'Away'}"><label class="fld big"><small>Tag</small><input id="tN" value="${esc(t.key)}" placeholder="e.g. Worry / Fear"></label>
+      <label class="fld"><small>Letters on the button</small><input id="tS" maxlength="3" value="${esc(t.short)}" placeholder="Wo"></label>
+      <div class="seg2" id="tSide"><span data-s="Away" class="${(t.side||'Away')==='Away'?'on':''}">Away · pulls me out</span><span data-s="Toward" class="${t.side==='Toward'?'on':''}">Toward · brings me back</span></div>
+      <div class="sw">${SW.concat(SW.indexOf(t.color.toUpperCase())<0?[t.color]:[]).map(c=>`<span data-c="${c}" style="background:${pastel(c)}" class="${c.toLowerCase()===t.color.toLowerCase()?'on':''}"></span>`).join('')}<label class="cw" title="Any colour"><input type="color" id="tC" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#888888'}"></label></div>
+      ${t.key?`<div class="rowb"><button class="btn ghost" id="tL">↑ Move up</button><span style="flex:1"></span><button class="btn ghost" id="tR">Move down ↓</button></div>`:''}
+      <div class="rowb">${t.key?`<button class="danger" id="tDel" style="margin:0">${armed==='t:'+t.key?'Tap again to delete':'Delete tag'}</button>`:''}<span style="flex:1"></span><button class="btn ghost" id="tCancel">Cancel</button><button class="btn" id="tSave">Save</button></div></div>`}
+  const cs=S.chipSecs==null?8:S.chipSecs;
+  h+=`<div class="sec2">Timing</div><div class="acard" style="cursor:default"><div style="font-size:13px;margin-bottom:8px">After you tap a tag, quick picks stay up for</div>
+    <div class="step"><button id="csDn">−</button><span id="csV">${cs?cs+' seconds':'until next tap'}</span><button id="csUp">+</button></div>
+    <div class="muted" style="margin-top:8px">Long enough to feel it and tap, short enough that you don't start thinking about it.</div></div>`;
+  h+='<div class="hint" id="suHint"></div>';
+  if(U.sheet)h+=`<div class="muted" style="text-align:center;margin-top:14px">Saving to <a href="${esc(U.sheet.url)}" target="_blank" style="color:var(--acc)">${esc(U.sheet.name)}</a>${IN_GAS?'':' · <a href="#" id="reconn" style="color:var(--acc)">Connection</a>'}</div>`;
+  $('suBody').innerHTML=h;wireSetup(list)}
+function wireSetup(){if($('reconn'))$('reconn').onclick=e=>{e.preventDefault();connectScreen()};
+  $('cycBtn').onclick=()=>{cycEdit=!cycEdit;drawSetup()};
+  if(cycEdit){document.querySelectorAll('#cLen span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#cLen span').forEach(y=>y.classList.remove('on'));x.classList.add('on');const n=+x.dataset.n;if(n&&$('cS').value)$('cE').value=addDays($('cS').value,n-1)});
+    $('cS').onchange=()=>{const on=document.querySelector('#cLen .on'),n=on?+on.dataset.n:0;if(n&&$('cS').value)$('cE').value=addDays($('cS').value,n-1)};
+    $('cSave').onclick=()=>{if(!$('cS').value||!$('cE').value||$('cE').value<$('cS').value)return hint2('Pick a start and an end after it.');cycEdit=false;apply(run('saveCycle',$('cS').value,$('cE').value))}}
+  document.querySelectorAll('.acard[data-a]').forEach(c=>c.onclick=()=>{openA=c.dataset.a;armed='';drawSetup()});
+  $('aAdd').onclick=()=>{openA='';armed='';drawSetup();setTimeout(()=>$('aN').focus(),0)};
+  if($('openCard')){
+    const a=U.areas.find(x=>x.name===openA),save=()=>{const n=$('aN').value.trim();if(!n)return;
+      if(a&&n===a.name&&$('aG').value===a.goal&&$('aD').value===a.date)return;
+      const old=a?a.name:'';openA=n;apply(run('saveArea',old,n,$('aG').value.trim(),$('aD').value))};
+    $('aN').onchange=save;$('aG').onchange=save;$('aD').onchange=save;
+    $('aSave').onclick=()=>{if(!$('aN').value.trim())return hint2('Give the area a name first.');const was=openA;save();hint2(was===''?'Added':'Saved')};
+    [$('aN'),$('aG')].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')i.blur()});
+    $('aDel').onclick=()=>{if(!a){openA=null;return drawSetup()}if(armed!=='a:'+a.name){armed='a:'+a.name;return drawSetup()}armed='';openA=null;apply(run('deleteArea',a.name))};
+    document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{selT=b.dataset.t;drawSetup()});
+    document.querySelectorAll('.pk b').forEach(b=>b.onclick=()=>apply(run('deletePick',openA,selT,b.dataset.p)));
+    if($('pIn')){$('pIn').oninput=()=>$('pCt').textContent=$('pIn').value.length+' / 12';
+      const addP=()=>{if($('pIn').value.trim())apply(run('addPick',openA,selT,$('pIn').value.trim())).then(()=>$('pIn')&&$('pIn').focus())};
+      $('pIn').onkeydown=e=>{if(e.key==='Enter')addP()};$('pAdd').onclick=addP}}
+  const STEPS=[3,4,5,6,8,10,12,15,20,30,45,60,0];
+  const stepTo=d=>{const cur=S.chipSecs==null?8:S.chipSecs;let i=STEPS.indexOf(cur);if(i<0)i=4;i=Math.max(0,Math.min(STEPS.length-1,i+d));S.chipSecs=STEPS[i];
+    $('csV').textContent=S.chipSecs?S.chipSecs+' seconds':'until next tap';clearTimeout(stepTo.t);stepTo.t=setTimeout(()=>run('saveChipSecs',S.chipSecs),600)};
+  $('csDn').onclick=()=>stepTo(-1);$('csUp').onclick=()=>stepTo(1);
+  document.querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{editT=b.dataset.k;newSide=b.dataset.side||'Away';armed='';drawSetup();setTimeout(()=>$('tN').focus(),0)});
+  if($('tagEd')){let col=$('tagEd').dataset.c,side=$('tagEd').dataset.side;
+    document.querySelectorAll('#tSide span').forEach(x=>x.onclick=()=>{side=x.dataset.s;document.querySelectorAll('#tSide span').forEach(y=>y.classList.toggle('on',y===x))});
+    document.querySelectorAll('.sw span').forEach(x=>x.onclick=()=>{col=x.dataset.c;document.querySelectorAll('.sw span').forEach(y=>y.classList.remove('on'));x.classList.add('on')});
+    $('tC').oninput=()=>{col=$('tC').value;document.querySelectorAll('.sw span').forEach(y=>y.classList.remove('on'));$('tC').parentNode.style.boxShadow='0 0 0 2px var(--bg),0 0 0 4px '+col};
+    if($('tL')){$('tL').onclick=()=>apply(run('moveTag',editT,-1));$('tR').onclick=()=>apply(run('moveTag',editT,1))}
+    $('tCancel').onclick=()=>{editT=null;drawSetup()};
+    $('tSave').onclick=()=>{const k=$('tN').value.trim();if(!k)return hint2('Give the tag a name.');const old=editT;editT=null;if(selT===old)selT=k;apply(run('saveTag',old,k,$('tS').value.trim(),col,side))};
+    if($('tDel'))$('tDel').onclick=()=>{if(armed!=='t:'+editT){armed='t:'+editT;return drawSetup()}const k=editT;armed='';editT=null;if(selT===k)selT=null;apply(run('deleteTag',k)).then(()=>{if(!selT&&U.tags[0])selT=U.tags[0].key;drawSetup()})}}
+}
+function reinit(){run('dotsInit').then(i=>{soft(i.tags);const cur=$('area').value;S=Object.assign(S,i);S.chips=i.chips||{};S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;const pick=S.areas.indexOf(cur)>=0?cur:i.area;setArea(pick);drawActNote();buildGrid();drawStrip()})}
+function areaOpts(sel){return S.areas.map(a=>`<option ${a===sel?'selected':''}>${esc(a)}</option>`).join('')+'<option value="__new">+ New area…</option>'}
+
+// ---------- stats ----------
+let stRange='today';
+$('toStats').onclick=()=>show('statsView');$('stBack').onclick=()=>show('tapView');$('stTonight').onclick=()=>show('tonightView');
+document.querySelectorAll('#seg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#seg span').forEach(y=>y.classList.remove('on'));x.classList.add('on');stRange=x.dataset.r;loadStats()});
+function loadStats(){$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getStats',stRange).then(drawStats).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+function drawStats(G){const D=G.dots,n=D.length,word=G.range==='today'?'today':G.range==='week'?'this week':'this cycle';
+  const cnt={};D.forEach(d=>{const t=d.tag||'Untagged';cnt[t]=(cnt[t]||0)+1});
+  const order=S.tags.map(t=>t.key).concat(['Untagged']).filter(t=>cnt[t]);
+  let off=25,arcs='';order.forEach(t=>{const p=cnt[t]/n*100;arcs+=`<circle cx="21" cy="21" r="15.9" fill="none" stroke="${color(t==='Untagged'?'':t)}" stroke-width="4" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"/>`;off-=p});
+  const ring=`<svg width="132" height="132" viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--line)" stroke-width="4"/>${n?arcs:''}<text x="21" y="22.5" text-anchor="middle" fill="currentColor" font-size="8" font-weight="600">${n}</text><text x="21" y="27.5" text-anchor="middle" fill="#8e8e93" font-size="3">dots ${word}</text></svg>`;
+  const gaps=D.map(d=>d.gap).filter(g=>typeof g==='number'&&g>0);
+  const avg=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length)+' min':'—',lon=gaps.length?Math.max(...gaps)+' min':'—';
+  const top=order.filter(t=>t!=='Untagged').sort((a,b)=>cnt[b]-cnt[a])[0];
+  const lo=Math.min(8*60,...D.map(d=>d.min)),hi=Math.max(20*60,...D.map(d=>d.min)),span=hi-lo||1;
+  const pos=m=>((m-lo)/span*100).toFixed(1);
+  const tl=ds=>`<div class="tl">${ds.map(d=>`<i data-r="${d.row}" style="left:${pos(d.min)}%;background:${color(d.tag)}" title="${esc(d.time+' '+(d.tag||''))}"></i>`).join('')}</div>`;
+  const hr=m=>{const h=Math.round(m/60)%24;return (h%12||12)+(h<12?' am':' pm')};
+  const axis=`<div class="axis"><span>${hr(lo)}</span><span>${hr(lo+span/3)}</span><span>${hr(lo+2*span/3)}</span><span>${hr(hi)}</span></div>`;
+  const areas=S.areas.filter(a=>D.some(d=>d.area===a)).concat([...new Set(D.map(d=>d.area))].filter(a=>a&&S.areas.indexOf(a)<0));
+  $('stBody').innerHTML=`<div style="text-align:center">${ring}</div>
+   <div class="cards"><div class="card"><div class="k">Avg gap</div><div class="v">${avg}</div></div><div class="card"><div class="k">Longest</div><div class="v">${lon}</div></div>
+   <div class="card"><div class="k">Main pull</div><div class="v" style="font-size:17px;color:${top?color(top):'inherit'}">${esc(top||'—')}</div></div><div class="card"><div class="k">Revisit tonight</div><div class="v" style="font-size:17px">${G.revisit}</div></div></div>
+   <div class="sec">Your day · all areas${G.range==='today'?'':' · by time of day'}</div>${tl(D)}${axis}
+   <div class="sec">By area</div>${areas.map(a=>{const ds=D.filter(d=>d.area===a);return `<div class="arow"><span>${esc(a)}</span><span class="muted">${ds.length} dot${ds.length===1?'':'s'}</span></div>${tl(ds)}`}).join('')||'<div class="muted">No dots yet.</div>'}
+   <div class="sec">Notes and quick picks you keep using</div>${G.repeated.length?G.repeated.map(r=>`<div class="nrow"><span><b>×${r.count}</b>${esc(r.note)}</span><i style="width:9px;height:9px;border-radius:50%;background:${color(r.tag)};display:inline-block"></i></div>`).join(''):'<div class="muted">Once a note or quick pick comes up twice, it shows here.</div>'}<div class="muted" style="text-align:center;margin-top:14px">Tap a dot on a timeline to change or delete it.</div>`;
+  $('stBody').querySelectorAll('.tl i').forEach(i=>i.onclick=()=>{const d=D.find(x=>String(x.row)===i.dataset.r);if(d)openDotEd(d,null,loadStats)})}
+$('starBtn').onclick=async()=>{hideAfter();const d=await saved(last);d.revisit=true;run('markRevisit',d.row).then(()=>hint('Added to tonight',1500))};
+$('undoBtn').onclick=async()=>{hideAfter();const d=await saved(last);
+  run('undoLastDot').then(()=>{S.today.splice(S.today.indexOf(d),1);last=null;drawStrip();hint('Removed',1500)})};
+$('plain').onclick=()=>tap('');
+
+function listen(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const fallback=/Win/.test(navigator.platform)?'Type, or press Win+H to dictate':'Type, or use the mic on your keyboard';
+  if(!R){hint(fallback,5000);return}
+  try{const r=new R();r.lang=navigator.language||'en-US';r.interimResults=true;hint('Listening…');
+    r.onresult=e=>{$('noteIn').value=[...e.results].map(x=>x[0].transcript).join('')};
+    r.onerror=()=>hint(fallback,5000);r.onend=()=>{if($('hint').textContent==='Listening…')hint('')};r.start()}catch(e){hint(fallback,5000)}}
+
+
+let endT=0;
+function paintCtl(){const s=S.session||{},on=!!s.id;
+  $('startBtn').classList.toggle('go',on&&!s.pausedAt);$('startBtn').textContent=!on?'Start':(s.pausedAt?'Resume':'Running');
+  $('pauseBtn').classList.toggle('hold',on&&!!s.pausedAt);
+  $('stopBtn').classList.toggle('end',Date.now()<endT);
+  $('ring').classList.toggle('run',on&&!s.pausedAt);$('ring').classList.toggle('paused',on&&!!s.pausedAt)}
+$('startBtn').onclick=()=>{S.session=Object.assign({},S.session,{id:S.session.id||'x',start:S.session.start||Date.now(),pausedMs:S.session.pausedMs||0,pausedAt:0});tick();run('sessionStart').then(s=>{S.session=s;tick()})};
+$('pauseBtn').onclick=()=>{if(S.session.id&&!S.session.pausedAt){S.session=Object.assign({},S.session,{pausedAt:Date.now()});tick()}run('sessionPause').then(s=>{S.session=s;tick()})};
+$('stopBtn').onclick=()=>{const had=!!(S.session&&S.session.id),area=$('area').value,task=$('act').value.trim(),det=detailNow(),act=task&&det?task+' — '+det:(task||det);S.detail='';
+  endT=Date.now()+1500;S.session={};setAct('');tick();
+  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins;delete s.loggedRow;delete s.mins;S.session=s;tick();if(had&&row)checkin(row,area,task,mins)})};
+function checkin(row,area,act,mins){const A={ex:'',pr:'',note:''};
+  const draw=()=>{$('chkBody').innerHTML=`<div class="t2">Session done<button class="link" id="ckSkip">Skip</button></div>
+    <div class="muted">${esc(area)}${act?' · '+esc(act):''} · ${mins} min</div>
+    <div class="q">Did I execute ${act?'<b>'+esc(act)+'</b>':'what I set out to do'}?</div>
+    <div class="yn" data-k="ex">${['Yes','Partial','No'].map(x=>`<button class="v${x} ${A.ex===x?'on':''}">${x}</button>`).join('')}</div>
+    <label class="fld" style="margin-top:12px"><small>What showed up · optional</small><input id="ckNote" value="${esc(A.note)}" placeholder="Anything clear, new, or worth keeping"></label>
+    <div class="rowb"><span style="flex:1"></span><button class="btn" id="ckSave">Save</button></div>`;
+    document.querySelectorAll('#chkBody .yn button').forEach(b=>b.onclick=()=>{A.note=$('ckNote').value;A[b.parentNode.dataset.k]=b.textContent;draw()});
+    $('ckSkip').onclick=()=>{$('chk').classList.remove('on');hint('Saved: '+area+(act?' · '+act:''),2500)};
+    $('ckSave').onclick=()=>{const n=$('ckNote').value;$('chk').classList.remove('on');run('saveCheckin',row,A.ex,A.pr,n).then(()=>hint('Session saved',2000)).catch(e=>hint(e.message,4000))}};
+  draw();$('chk').classList.add('on')}
+
+const VIEWS=['setupView','tapView','statsView','tonightView'];let cur='tapView';
+function show(v){if(v===cur)return;closeMenu();VIEWS.forEach(x=>$(x).classList.toggle('hide',x!==v));const was=cur;cur=v;window.scrollTo(0,0);
+  ['toSetup','toDots','toStats','toTonight'].forEach((id,i)=>$(id).classList.toggle('on',VIEWS[i]===v));
+  if(v==='setupView')loadSetup();if(v==='statsView')loadStats();if(v==='tonightView')loadTonight();
+  if(was==='setupView'&&dirty){dirty=false;reinit()}}
+$('toTonight').onclick=()=>show('tonightView');$('toTap').onclick=()=>show('tapView');$('toDots').onclick=()=>show('tapView');
+let tx=0,ty=0,tOk=false;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;
+  tOk=!e.target.closest('input,textarea,select,.menu,.tsel,.chips')&&!document.querySelector('.ov.on')},{passive:true});
+document.addEventListener('touchend',e=>{if(!tOk)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Math.abs(dx)<70||Math.abs(dx)<1.6*Math.abs(dy))return;const i=VIEWS.indexOf(cur)+(dx<0?1:-1);if(i>=0&&i<VIEWS.length)show(VIEWS[i])},{passive:true});
+$('docBtn').onclick=()=>{hint('');$('docBtn').textContent='Making it…';run('makeDigestDoc').then(u=>{$('docBtn').textContent='Open as document';window.open(u,'_blank')}).catch(e=>{$('docBtn').textContent='Open as document';alert(e.message)})};
+$('addIn').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){run('addMoment',e.target.value.trim()).then(loadTonight);e.target.value=''}};
+
+function loadTonight(){$('moments').innerHTML='<div class="muted">Loading…</div>';
+  run('getTonight').then(T=>{
+    $('moments').innerHTML=T.moments.length?T.moments.map(m=>`<div class="card" data-r="${m.row}">
+      <div>${esc(m.moment)}<span class="pill ${m.source==='Suggested'?'s':''}">${esc(m.source)}</span>${m.today?'':'<span class="pill">'+esc(m.date)+'</span>'}</div>
+      <textarea rows="2" class="w" placeholder="What actually happened? Be specific.">${esc(m.what)}</textarea>
+      <input type="text" class="i" placeholder="If … then …" value="${esc(m.ifthen)}">
+      <label><input type="checkbox" class="c" ${m.replayed?'checked':''}> Replayed as the new self</label></div>`).join('')
+      :'<div class="muted">Nothing yet. Star a dot, or repeated tags will show up here on their own.</div>';
+    document.querySelectorAll('#moments .card').forEach(c=>{const save=()=>run('saveRevision',+c.dataset.r,c.querySelector('.w').value,c.querySelector('.c').checked,c.querySelector('.i').value);
+      c.querySelector('.w').onchange=save;c.querySelector('.i').onchange=save;c.querySelector('.c').onchange=save});
+    $('todayList').innerHTML=T.today.length?T.today.map(d=>`<div class="dot" data-r="${d.row}"><span class="t">${esc(d.time)}</span><span style="color:${color(d.tag)};font-weight:600">${esc(d.tag||'·')}</span><span>${esc([d.activity||d.area,d.note].filter(String).join(' — '))}</span><span class="st">${d.revisit?'★':'☆'}</span></div>`).join(''):'<div class="muted">No dots today.</div>';
+    document.querySelectorAll('#todayList .dot').forEach(r=>r.onclick=()=>run('markRevisit',+r.dataset.r).then(loadTonight));
+    const g=T.digest;
+    $('repeated').innerHTML=g.repeated.length?g.repeated.map(x=>`<div class="rep"><b>×${x.count}</b>${esc(x.note)} <span class="muted">· ${esc(x.tags)} · ${esc(x.areas)}</span></div>`).join(''):'<div class="muted">No repeated notes yet. Once the same words come back, they rise to the top here.</div>';
+    $('bytag').innerHTML=g.byTag.map(t=>`<div class="card"><div><b style="color:${color(t.tag)}">${esc(t.tag)}</b> <span class="muted">${t.count} dots</span></div>${t.notes.length?t.notes.map(n=>`<div class="rep"><span class="muted">${esc(n.when)}</span> ${esc(n.note)}</div>`).join(''):'<div class="muted">No notes yet. Next time it shows up, say a line.</div>'}</div>`).join('')||'<div class="muted">No dots in the last 7 days.</div>';
+  }).catch(e=>$('moments').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+
+function applyInit(i){try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
+  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;
+  // dots still waiting to be sent stay on the strip
+  Qget().forEach(x=>S.today.push({queued:x.id,ts:x.ts,time:new Date(x.ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:x.area,activity:x.activity,tag:x.tag,note:x.note,gap:0}));
+  last=S.today[S.today.length-1]||null;setAct(i.activity||'');buildGrid();drawStrip();tick()}
+let lastRefresh=0;
+function refresh(){if(document.querySelector('.ov.on')||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))return;
+  if(Date.now()-lastRefresh<3000)return;lastRefresh=Date.now();
+  run('dotsInit').then(i=>{applyInit(i);if(cur==='statsView')loadStats();if(cur==='tonightView')loadTonight()}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flushQ();refresh()}});
+function boot(){run('dotsInit').then(i=>{lastRefresh=Date.now();applyInit(i);flushQ()}).catch(e=>{
+    if(!IN_GAS&&isNet(e)){hint('No signal · showing what was here last',4000);S.tags=soft(JSON.parse(localStorage.getItem('dotsTags')||'[]'));buildGrid()}else hint(e.message,6000)});
+  setInterval(tick,1000)}
+function connectScreen(msg){$('dotEdBody').innerHTML=`<div class="t2">Connect Dots</div>
+  <div class="muted" style="margin-bottom:8px">Paste the two things from your Apps Script setup. They stay on this device only.</div>
+  <label class="fld"><small>App URL (ends in /exec)</small><input id="cUrl" value="${esc((CONN||{}).url||'')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <label class="fld"><small>Key</small><input id="cKey" value="${esc((CONN||{}).key||'')}" placeholder="Your private key"></label>
+  <div class="hint" id="cMsg" style="text-align:left">${esc(msg||'')}</div>
+  <div class="rowb"><span style="flex:1"></span><button class="btn" id="cGo">Connect</button></div>`;
+  $('dotEd').classList.add('on');$('dotEd').onclick=null;
+  $('cGo').onclick=()=>{const url=$('cUrl').value.trim(),key=$('cKey').value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))return $('cMsg').textContent='That URL should start with https://script.google.com and end with /exec.';
+    $('cMsg').textContent='Checking…';
+    fetch(url,{method:'POST',body:JSON.stringify({k:key,fn:'dotsPing',args:[]})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error);
+      localStorage.setItem('dotsConn',JSON.stringify({url,key}));$('cMsg').textContent='Connected to '+j.result.sheet;setTimeout(()=>location.reload(),600)})
+      .catch(e=>$('cMsg').textContent='Could not connect: '+e.message)}}
+if(!IN_GAS&&!CONN)connectScreen();else boot();
+if(!IN_GAS&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
