@@ -241,6 +241,17 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
 </style>
+<script>
+// Look: auto follows the device; dawn/dusk force light/dark by rewriting the colour-scheme rules in this page's styles.
+(function(){var th='auto';try{th=localStorage.getItem('dotsTheme')||'auto'}catch(e){}
+  window.THEME=th;if(th==='auto')return;var want=th==='dusk'?'dark':'light';
+  for(var i=0;i<document.styleSheets.length;i++){var sh=document.styleSheets[i],R;try{R=sh.cssRules}catch(e){continue}
+    for(var j=R.length-1;j>=0;j--){var r=R[j];if(!r.media||!/prefers-color-scheme/.test(r.media.mediaText))continue;
+      var keep=r.media.mediaText.indexOf(want)>=0,txt=[];for(var k=0;k<r.cssRules.length;k++)txt.push(r.cssRules[k].cssText);
+      sh.deleteRule(j);if(keep)for(var k2=txt.length-1;k2>=0;k2--){try{sh.insertRule(txt[k2],j)}catch(e){}}}}
+  document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.removeAttribute('media');m.content=th==='dusk'?'#0F1E26':'#F5EFE6'});
+  document.documentElement.style.colorScheme=want})();
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -337,7 +348,7 @@ async function flushQ(){if(flushing||IN_GAS)return;let q=Qget();if(!q.length)ret
   catch(e){}finally{flushing=false}}
 window.addEventListener('online',flushQ);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const DARK=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+const DARK=window.THEME==='dusk'||(window.THEME!=='dawn'&&!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));
 function pastel(h){const m=/^#?([0-9a-f]{6})$/i.exec(String(h||''));if(!m||!DARK)return h;const n=parseInt(m[1],16);
   return '#'+[n>>16&255,n>>8&255,n&255].map(c=>Math.round(c+(255-c)*.38)).map(c=>c.toString(16).padStart(2,'0')).join('')}
 function soft(tags){(tags||[]).forEach(t=>{if(!t.raw){t.raw=t.color;t.color=pastel(t.color)}});return tags}
@@ -561,6 +572,10 @@ function drawSetup(){
       <div class="seg2" id="cLen"><span data-n="84" class="${n==='12'?'on':''}">12 weeks</span><span data-n="42" class="${n==='6'?'on':''}">6 weeks</span><span data-n="0" class="${n==='c'?'on':''}">Custom</span></div>
       <div class="rowb"><span class="muted" style="flex:1">Goal dates after the end stay as they are.</span><button class="btn" id="cSave">Save</button></div></div>`}
   else if(c.start){h+=`<div class="cline"><span class="now" style="left:${pos(U.today)}%"></span>${U.areas.filter(a=>a.date&&a.date>=c.start&&a.date<=c.end).map(a=>`<i style="left:${pos(a.date)}%" title="${esc(a.name)}"></i>`).join('')}</div><div class="wks"><span>W1</span><span>W${Math.round(tw/3)}</span><span>W${Math.round(2*tw/3)}</span><span>W${tw}</span></div>`}
+  {const th=window.THEME||'auto',sw={auto:'linear-gradient(90deg,#F5EFE6 50%,#0F1E26 50%)',dawn:'linear-gradient(180deg,#F3E2CC,#F5EFE6)',dusk:'linear-gradient(180deg,#1F3A46,#0F1E26)'},
+    art={auto:'',dawn:'<svg width="100%" height="60" viewBox="0 0 70 60"><circle cx="35" cy="24" r="11" fill="#F7C98B" opacity=".7"/><path d="M35 56V34" stroke="#6E8E68" stroke-width="1.5"/><path d="M35 44q5-6 9-2q-5 2-9 2z" fill="#7FA37A"/></svg>',dusk:'<svg width="100%" height="60" viewBox="0 0 70 60"><circle cx="46" cy="18" r="7" fill="#F2B880"/><path d="M0 44Q20 34 40 42T70 38V60H0Z" fill="#244451"/></svg>'};
+    h+=`<div class="sec2">Look</div><div class="acard" style="cursor:default"><div style="display:flex;gap:8px">${['auto','dawn','dusk'].map(k=>`<button class="lookopt" data-t="${k}" style="flex:1;background:none;border:0;color:${k===th?'var(--accTx)':'var(--tx)'};font:inherit;font-size:12.5px;cursor:pointer;padding:0"><div style="height:60px;border-radius:12px;background:${sw[k]};border:.5px solid rgba(128,128,128,.3);margin-bottom:6px;overflow:hidden;${k===th?'box-shadow:0 0 0 2px var(--accTx)':''}">${art[k]}</div>${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+      <div class="muted" style="margin-top:8px">Auto follows this device's light and dark setting.</div></div>`}
   h+='<div class="sec2">Areas</div>';
   const list=U.areas.slice();if(openA==='')list.push({name:'',goal:'',date:'',fresh:true});
   h+=list.map(a=>{const pk=(U.picks[a.name]||{}),n=Object.values(pk).reduce((x,y)=>x+y.length,0);
@@ -593,7 +608,7 @@ function drawSetup(){
   h+='<div class="hint" id="suHint"></div>';
   if(U.sheet)h+=`<div class="muted" style="text-align:center;margin-top:14px">Saving to <a href="${esc(U.sheet.url)}" target="_blank" style="color:var(--acc)">${esc(U.sheet.name)}</a>${IN_GAS?'':' · <a href="#" id="reconn" style="color:var(--acc)">Connection</a>'}</div>`;
   $('suBody').innerHTML=h;wireSetup(list)}
-function wireSetup(){if($('reconn'))$('reconn').onclick=e=>{e.preventDefault();connectScreen()};
+function wireSetup(){document.querySelectorAll('.lookopt').forEach(b=>b.onclick=()=>{try{localStorage.setItem('dotsTheme',b.dataset.t);sessionStorage.setItem('dotsView','setupView')}catch(e){}location.reload()});if($('reconn'))$('reconn').onclick=e=>{e.preventDefault();connectScreen()};
   $('cycBtn').onclick=()=>{cycEdit=!cycEdit;drawSetup()};
   if(cycEdit){document.querySelectorAll('#cLen span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#cLen span').forEach(y=>y.classList.remove('on'));x.classList.add('on');const n=+x.dataset.n;if(n&&$('cS').value)$('cE').value=addDays($('cS').value,n-1)});
     $('cS').onchange=()=>{const on=document.querySelector('#cLen .on'),n=on?+on.dataset.n:0;if(n&&$('cS').value)$('cE').value=addDays($('cS').value,n-1)};
@@ -770,7 +785,8 @@ function refresh(){if(document.querySelector('.ov.on')||(document.activeElement&
   if(Date.now()-lastRefresh<3000)return;lastRefresh=Date.now();
   run('dotsInit').then(i=>{applyInit(i);if(cur==='statsView')loadStats();if(cur==='tonightView')loadTonight()}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flushQ();refresh()}});
-function boot(){run('dotsInit').then(i=>{lastRefresh=Date.now();applyInit(i);flushQ()}).catch(e=>{
+function boot(){try{const v=sessionStorage.getItem('dotsView');if(v){sessionStorage.removeItem('dotsView');setTimeout(()=>show(v),0)}}catch(e){}
+  run('dotsInit').then(i=>{lastRefresh=Date.now();applyInit(i);flushQ()}).catch(e=>{
     if(!IN_GAS&&isNet(e)){hint('No signal · showing what was here last',4000);S.tags=soft(JSON.parse(localStorage.getItem('dotsTags')||'[]'));buildGrid()}else hint(e.message,6000)});
   setInterval(tick,1000)}
 function connectScreen(msg){$('dotEdBody').innerHTML=`<div class="t2">Connect Dots</div>
