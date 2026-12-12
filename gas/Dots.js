@@ -1198,7 +1198,8 @@ function getGarden() {
   const weeks = end ? Math.max(1, Math.ceil((dayN(end) + 1) / 7)) : 12;
   const nowWeek = Math.max(0, Math.min(weeks - 1, Math.floor(dayN(today) / 7)));
   const areas = dotsAreas_(ss), A = {};
-  areas.forEach(a => { A[a] = { name: a, water: Array(nowWeek + 1).fill(0), weeds: Array(nowWeek + 1).fill(0), todayWeeds: [] }; });
+  areas.forEach(a => { A[a] = { name: a, water: Array(nowWeek + 1).fill(0), weeds: Array(nowWeek + 1).fill(0), todayWeeds: [], weekTags: Array.from({ length: nowWeek + 1 }, () => ({})), last7: {}, prev7: {}, lastSeen: {} }; });
+  const todayN = dayN(today);
   const sess = ss.getSheetByName('Sessions');
   if (sess && sess.getLastRow() > 1) {
     sess.getRange(2, 1, sess.getLastRow() - 1, 5).getValues().forEach(r => {
@@ -1214,7 +1215,14 @@ function getGarden() {
       const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), w = Math.floor(dayN(d) / 7), a = A[String(r[3] || '')];
       if (!a || w < 0 || w > nowWeek) return;
       a.weeds[w]++;
-      if (d === today) a.todayWeeds.push(String(r[5] || ''));
+      const tag = String(r[5] || '');
+      if (d === today) a.todayWeeds.push(tag);
+      if (!tag) return;
+      a.weekTags[w][tag] = (a.weekTags[w][tag] || 0) + 1;
+      const ago = todayN - dayN(d);                       // rolling windows: last 7 days and the 7 before
+      if (ago >= 0 && ago < 7) a.last7[tag] = (a.last7[tag] || 0) + 1;
+      else if (ago >= 7 && ago < 14) a.prev7[tag] = (a.prev7[tag] || 0) + 1;
+      if (!a.lastSeen[tag] || d > a.lastSeen[tag]) a.lastSeen[tag] = d;
     });
   }
   // A session still running waters too.
@@ -1228,7 +1236,11 @@ function getGarden() {
     const stage = Math.min(6, Math.floor(total / GARDEN.weeksPerStage));
     return { name: a, water: x.water, weeds: x.weeds, growth: g, total: Math.round(total * 100) / 100, stage,
       stageName: GARDEN.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % GARDEN.weeksPerStage) / GARDEN.weeksPerStage) * 100) / 100,
-      todayWeeds: x.todayWeeds };
+      todayWeeds: x.todayWeeds, weekTags: x.weekTags,
+      weedTags: Object.keys(Object.assign({}, x.last7, x.prev7)).map(t => {
+        const now = x.last7[t] || 0, prev = x.prev7[t] || 0;
+        return { tag: t, now, prev, state: dotsWeedState_(now, prev), lastSeen: x.lastSeen[t] || '' };
+      }) };
   });
   return { week: nowWeek + 1, weeks, start, areas: out, rule: GARDEN };
 }
@@ -1249,4 +1261,13 @@ function dotsRemoveToward_(ss) {
     s.getRange(5, 2, keep.length, 4).setBackgrounds(keep.map(x => x.bg));
   }
   dp.deleteProperty('dotsTagRules');
+}
+
+/** A weed's life: gone (none in 7 days), dying (1–2), growing (more than the 7 days before), wilting (fewer), steady. */
+function dotsWeedState_(now, prev) {
+  if (!now) return 'gone';
+  if (now <= 2) return 'dying';
+  if (now > prev) return 'growing';
+  if (now < prev) return 'wilting';
+  return 'steady';
 }

@@ -226,7 +226,7 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .grid.weeds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .wd{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:9px;padding:10px 11px;border-radius:13px;background:var(--card);border:.5px solid var(--line);color:var(--tx);font:inherit;font-size:13.5px;cursor:pointer;min-width:0;text-align:left;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .wd span{font-size:13.5px!important;color:var(--tx)!important;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wd:active{transform:scale(.97)}
-.wd svg{flex:none}
+.wd svg{flex:none}.wd em{display:block;font-style:normal;font-size:10px;line-height:1.2;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wd em:empty{display:none}
 .pair .plain,.speak{border-radius:16px;background:transparent;font-size:12.5px}
 .cnt{color:var(--sub)}
 .tabbar{background:color-mix(in srgb,var(--bg) 78%,transparent)!important;border-color:var(--line)!important}
@@ -366,10 +366,10 @@ function drawStrip(){const st=$('strip');st.innerHTML='';
   $('count').textContent=S.today.length+(S.today.length===1?' weed':' weeds')+' today';drawGarden()}
 
 function buildGrid(){const A=S.tags.filter(t=>t.side!=='Toward');
-  $('grid').className='grid weeds';$('grid').innerHTML=A.map(t=>`<button class="wd tag" data-k="${esc(t.key)}">${weedIcon(t.color)}<span>${esc(t.key)}</span></button>`).join('');
+  $('grid').className='grid weeds';$('grid').innerHTML=A.map(t=>`<button class="wd tag" data-k="${esc(t.key)}">${weedIcon(t.color)}<span>${esc(t.key)}<em></em></span></button>`).join('');
   document.querySelectorAll('#grid .tag').forEach(b=>b.onclick=()=>tap(b.dataset.k))}
 
-function tap(tag,quiet){
+function tap(tag,quiet){bumpWeed($('area').value,tag);
   if(navigator.vibrate)navigator.vibrate(15);
   const now=Date.now(),prev=S.today[S.today.length-1];
   const d={tmp:now,ts:now,time:new Date(now).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:$('area').value,activity:$('act').value,tag:tag||'',note:'',gap:prev?Math.round((now-prev.ts)/60000):0};
@@ -423,13 +423,30 @@ const weedIcon=c=>`<svg width="16" height="16" viewBox="0 0 20 20">${weedSVG(10,
 const dropIcon=c=>`<svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="${c}"/></svg>`;
 const gArea=a=>((S.garden||{}).areas||[]).find(x=>x.name===a);
 function drawGarden(){const a=$('area').value,g=gArea(a),stage=g?g.stage:0,W=240,H=176;
-  const today=S.today.filter(d=>d.area===a);
-  let weeds='';const spots=[-58,-40,-24,22,38,56,-70,70,-12,10];
-  today.slice(-10).forEach((d,i)=>{weeds+=weedSVG(W/2+spots[i%spots.length],H-14+(i%3),d.tag?color(d.tag):CSSV('--mut'),1.15)});
+  let weeds='';weedsFor(g).slice(0,8).forEach((w,i)=>{weeds+=weedPlantSVG(W/2+SPOTS[i]*.95,H-14,weedH(w),color(w.tag),w.state)});
   const ground=`<path d="M0 ${H-14} Q${W*.3} ${H-24} ${W*.55} ${H-15} T${W} ${H-16} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
   const sun=`<circle cx="${W/2}" cy="58" r="40" fill="${CSSV('--sun')}" opacity=".55"/>`;
   $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;
-  const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')):''}
+  const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')):'';
+  document.querySelectorAll('#grid .wd').forEach(b=>{const w=((g&&g.weedTags)||[]).find(x=>x.tag===b.dataset.k),el=b.querySelector('em');
+    if(el)el.textContent=w&&w.state!=='gone'?(w.state+' · '+w.now):''})}
+
+// ---------- weeds that grow and die back ----------
+const weedState=(now,prev)=>!now?'gone':now<=2?'dying':now>prev?'growing':now<prev?'wilting':'steady';
+const weedH=w=>w.state==='dying'?14:Math.min(50,14+w.now*3.2);
+function weedPlantSVG(x,y,h,c,state){
+  if(state==='gone')return '';
+  const dry='#B8A88F',col=state==='dying'?dry:c,op=state==='wilting'?.6:state==='dying'?.75:1;let o='';
+  [[-6,.7],[-3,1],[0,.85],[3,.95],[6,.65]].forEach(([dx,k])=>{const hh=h*k;
+    if(state==='growing'||state==='steady')o+=`<path d="M${x+dx*.4} ${y} q${dx*.5} ${-hh*.6} ${dx*1.3} ${-hh}" stroke="${col}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="${op}"/>`;
+    else if(state==='wilting')o+=`<path d="M${x+dx*.4} ${y} q${dx*.3} ${-hh*.7} ${dx*1.6+(dx>=0?4:-4)} ${-hh*.6}" stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="${op}"/>`;
+    else o+=`<path d="M${x+dx*.4} ${y} q${dx*.6} ${-hh*.3} ${dx*1.8} ${-hh*.25}" stroke="${col}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="${op}"/>`});
+  if(state==='growing'&&h>26)[-4,4].forEach(dx=>{o+=`<ellipse cx="${x+dx*1.6}" cy="${y-h*(dx>0?1:.9)-3}" rx="2" ry="4" fill="${col}" opacity=".85"/>`});
+  return o}
+const SPOTS=[-64,58,-40,80,-86,36,-20,100];
+function weedsFor(g){return ((g&&g.weedTags)||[]).filter(w=>w.state!=='gone'&&S.tags.some(t=>t.key===w.tag)).sort((a,b)=>b.now-a.now)}
+function bumpWeed(area,tag){const g=gArea(area);if(!g||!tag)return;g.weedTags=g.weedTags||[];let w=g.weedTags.find(x=>x.tag===tag);
+  if(!w){w={tag,now:0,prev:0};g.weedTags.push(w)}w.now++;w.state=weedState(w.now,w.prev)}
 
 // ---------- what I'm doing ----------
 function setAct(v){$('act').value=v||'';$('actBtn').textContent=v||'None';$('actBtn').classList.toggle('empty',!v);drawActNote()}
@@ -510,7 +527,7 @@ function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-alig
     const W=300,H=150,n=G.areas.length||1;
     const bed=G.areas.map((a,i)=>{const x=20+(W-40)*(n===1?.5:i/(n-1));return plantSVG(a.stage,x,H-22,1.25,BLOOMS[i%BLOOMS.length])+a.todayWeeds.slice(0,3).map((t,k)=>weedSVG(x+(k%2?14:-14)+k,H-21,t?color(t):CSSV('--mut'),.8)).join('')+`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="${CSSV('--sub')}">${esc(a.name.split(' ')[0])}</text>`}).join('');
     const ground=`<path d="M0 ${H-24} Q${W*.3} ${H-32} ${W*.55} ${H-25} T${W} ${H-26} V${H-14} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
-    const rows=G.areas.map((a,i)=>`<div class="grow-row"><svg width="30" height="40" viewBox="0 0 30 40">${plantSVG(a.stage,15,38,.62,BLOOMS[i%BLOOMS.length])}</svg><div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="bar"><i style="width:${Math.min(100,a.total/12*100).toFixed(0)}%"></i></div></div><span class="st">${esc(a.stageName)}</span></div>`).join('');
+    const rows=G.areas.map((a,i)=>`<div class="grow-row" data-i="${i}" style="cursor:pointer"><svg width="30" height="40" viewBox="0 0 30 40">${plantSVG(a.stage,15,38,.62,BLOOMS[i%BLOOMS.length])}</svg><div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="bar"><i style="width:${Math.min(100,a.total/12*100).toFixed(0)}%"></i></div></div><span class="st">${esc(a.stageName)}</span></div>`).join('');
     const wk=[];G.areas.forEach(a=>a.weeds.forEach((v,i)=>{wk[i]=(wk[i]||0)+v}));const mx=Math.max(1,...wk),last=wk[wk.length-1]||0,prev=wk.length>1?wk[wk.length-2]:null;
     const bars=wk.map((v,i)=>`<div><i class="${i===wk.length-1?'now':''}" style="height:${Math.max(3,v/mx*70)}px"></i><span>W${i+1}</span></div>`).join('');
     const water=G.areas.reduce((p,a)=>p+(a.water[a.water.length-1]||0),0);
@@ -518,8 +535,19 @@ function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-alig
       <div class="cards" style="margin-top:12px"><div class="card"><div class="k">Watered this week</div><div class="v" style="font-family:var(--serif)">${Math.floor(water/60)} h ${String(water%60).padStart(2,'0')}</div></div>
       <div class="card"><div class="k">Weeds this week</div><div class="v" style="font-family:var(--serif)">${last}${prev!=null?` <span style="font-size:12px;color:var(--accTx)">${last<prev?'↓ '+(prev-last):last>prev?'↑ '+(last-prev):'='}</span>`:''}</div></div></div>
       <div class="sec">Weeds by week</div><div class="wbars">${bars}</div>
-      <div class="muted" style="margin-top:12px">Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth, and every two full weeks the plant grows a stage.</div>`})
+      <div id="lapse"></div>
+      <div class="muted" style="margin-top:12px">Tap an area to see its cycle so far. Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth, and every two full weeks the plant grows a stage. Each pattern is one weed: it grows when it shows up more than the week before, wilts when it shows up less, dries out when it's down to once or twice, and is gone after 7 days without it.</div>`;
+    document.querySelectorAll('#growBody .grow-row').forEach(r=>r.onclick=()=>showLapse(G,+r.dataset.i))})
   .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+
+function showLapse(G,i){const a=G.areas[i];if(!a)return;let cum=0;
+  const frames=a.growth.map((gw,w)=>{cum+=gw;const st=Math.min(6,Math.floor(cum/2)),T=a.weekTags[w]||{},P=a.weekTags[w-1]||{};
+    const ws=Object.keys(Object.assign({},T,P)).map(t=>({tag:t,now:T[t]||0,prev:P[t]||0})).map(x=>Object.assign(x,{state:weedState(x.now,x.prev)})).filter(x=>x.state!=='gone'&&S.tags.some(t=>t.key===x.tag)).sort((p,q)=>q.now-p.now);
+    const W=160,H=120;let o=`<path d="M0 ${H-12} Q${W*.3} ${H-20} ${W*.55} ${H-13} T${W} ${H-14} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`+plantSVG(st,W/2,H-10,1.3,BLOOMS[i%BLOOMS.length]);
+    ws.slice(0,6).forEach((x,k)=>{o+=weedPlantSVG(W/2+SPOTS[k]*.6,H-11,weedH(x)*.75,color(x.tag),x.state)});
+    return `<div style="text-align:center"><div style="border-radius:12px;background:var(--card);border:.5px solid var(--line);overflow:hidden"><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${o}</svg></div><div class="muted" style="font-size:10px;margin-top:3px">W${w+1}${w===a.growth.length-1?' · now':''}</div></div>`});
+  $('lapse').innerHTML=`<div class="sec">${esc(a.name)} · the cycle so far</div><div style="display:grid;grid-template-columns:repeat(${frames.length>4?3:2},1fr);gap:8px">${frames.join('')}</div>`;
+  $('lapse').scrollIntoView({behavior:'smooth',block:'start'})}
 
 // ---------- balance ----------
 const EXS={Yes:100,Partial:50,No:0};
