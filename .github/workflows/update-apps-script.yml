@@ -30,8 +30,13 @@ jobs:
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
       - name: Fetch the live project (keeps its settings and any other files)
         run: mkdir work && cd work && clasp clone "$SCRIPT_ID" --rootDir .
-      - name: Put the new code in
-        run: cp gas/* work/ && ls work
+      - name: Put the new code in (gas/ is the full set of code files; settings file is kept)
+        run: |
+          for f in work/*.js work/*.gs work/*.html; do
+            [ -e "$f" ] || continue
+            [ -e "gas/$(basename "$f")" ] || { echo "Removing $(basename "$f") (not in gas/)"; rm "$f"; }
+          done
+          cp gas/* work/ && ls work
       - name: Push the code
         run: cd work && clasp push --force
       - name: Update the app's deployment to a new version
