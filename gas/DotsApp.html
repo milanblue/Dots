@@ -2,7 +2,9 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#0e0e10">
+<meta name="theme-color" content="#F5EFE6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1E26" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400;600&family=Gelasio:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -202,6 +204,42 @@ h2{font-size:17px;font-weight:600;margin:4px 0 2px}
 .muted{color:var(--sub);font-size:12px}
 .hide{display:none}
 select.area{appearance:none;-webkit-appearance:none}
+
+/* ===== Garden theme: Dawn (light) / Dusk (dark) ===== */
+:root{--bg:#F5EFE6;--top:#F3E2CC;--card:rgba(255,252,247,.62);--line:rgba(120,100,80,.14);--tx:#2E2A26;--sub:#8C8378;--mut:#ADA497;--chip:rgba(120,100,80,.07);--acc:#7C9A82;--accTx:#4F6E56;
+  --serif:'Crimson Text',Georgia,serif;--leaf:#7FA37A;--leaf2:#9DBB8E;--stem:#6E8E68;--bloom:#E9A6A0;--soil:#C9B49A;--sun:#F3D9B8}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1E26;--top:#1F3A46;--card:rgba(255,255,255,.05);--line:rgba(255,255,255,.09);--tx:#EAF1F2;--sub:#8FA6AC;--mut:#5F7A82;--chip:rgba(255,255,255,.06);--acc:#F2B880;--accTx:#F2B880;
+  --serif:'Gelasio',Georgia,serif;--leaf:#8FC79A;--leaf2:#B3DDB0;--stem:#6FA77E;--bloom:#F2B880;--soil:#2C4650;--sun:rgba(242,184,128,.16)}}
+html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(--top),var(--bg)) top/100% 280px no-repeat,var(--bg)!important;font-family:'DM Sans',-apple-system,"Segoe UI",sans-serif !important;color:var(--tx)}
+.menu{background:var(--bg)!important}@media (prefers-color-scheme:dark){.menu{background:#14262f!important}.sheet2{background:#132630!important}}
+.sheet2{background:#FAF5EE!important}
+.pkb,.gcap,.mom,.nav3 span,.big2{font-family:var(--serif)}
+.pkb{font-size:17px}
+.gscene{margin:4px -6px 0}.gscene svg{display:block;width:100%}
+.gcap{text-align:center;font-size:14px;color:var(--sub);margin:-2px 0 4px}
+.ctl{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.ctl .btn{flex:none;border-radius:20px;padding:7px 15px;font-size:13px;background:transparent;border:.5px solid var(--line);color:var(--tx)}
+#startBtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#startBtn.go{background:color-mix(in srgb,var(--acc) 18%,transparent);border-color:color-mix(in srgb,var(--acc) 45%,transparent);color:var(--accTx)}
+.btn.end{background:rgba(201,122,107,.15);border-color:rgba(201,122,107,.5);color:#C97B6B}
+.wlab{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--sub);margin:14px 0 7px}
+.grid.weeds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.wd{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:9px;padding:10px 11px;border-radius:13px;background:var(--card);border:.5px solid var(--line);color:var(--tx);font:inherit;font-size:13.5px;cursor:pointer;min-width:0;text-align:left;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.wd span{font-size:13.5px!important;color:var(--tx)!important;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wd:active{transform:scale(.97)}
+.wd svg{flex:none}
+.pair .plain,.speak{border-radius:16px;background:transparent;font-size:12.5px}
+.cnt{color:var(--sub)}
+.tabbar{background:color-mix(in srgb,var(--bg) 78%,transparent)!important;border-color:var(--line)!important}
+.tabbar button.on{color:var(--tx)}
+.card,.acard,.bcard{background:var(--card)!important;border-color:var(--line)!important}
+.seg,.seg2{background:var(--chip)!important}.seg .on,.seg2 .on{background:var(--card)!important;color:var(--tx)!important;box-shadow:0 0 0 .5px var(--line)}
+.grow-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--card);border:.5px solid var(--line);margin-bottom:7px}
+.grow-row .nm{font-size:14px}.grow-row .bar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.grow-row .bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.grow-row .st{font-size:11px;color:var(--sub);white-space:nowrap}
+.gh{font-family:var(--serif);font-size:21px;margin:6px 0 10px}
+.wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
+#tSide{display:none!important}
 </style>
 </head>
 <body>
@@ -216,21 +254,21 @@ select.area{appearance:none;-webkit-appearance:none}
     <div id="actNote" class="actNote"></div>
     <input id="area" type="hidden"><input id="act" type="hidden">
   </div>
-  <div id="ring" class="ring">
-    <div id="clock" class="clock">--:--</div>
-    <div id="timer" class="timer"></div>
-  </div>
+  <div id="ring" style="display:none"><div id="clock"></div><div id="timer"></div></div>
+  <div id="gscene" class="gscene"></div>
+  <div id="gcap" class="gcap"></div>
 
   <div class="ctl">
-    <button class="btn" id="startBtn">Start</button>
+    <button class="btn" id="startBtn">Start watering</button>
     <button class="btn" id="pauseBtn">Pause</button>
     <button class="btn" id="stopBtn">Stop</button>
   </div>
-  <div id="strip" class="strip" aria-label="Today's dots"></div>
+  <div id="strip" class="strip" style="display:none"></div>
 
+  <div class="wlab">Weeds · tap when you notice one</div>
   <div id="grid" class="grid"></div>
   <div class="pair">
-    <button id="plain" class="plain">Dot without a tag</button>
+    <button id="plain" class="plain">Weed, no name</button>
     <button id="speakBtn" class="btn speak">🎙 Speak</button>
   </div>
 
@@ -245,13 +283,13 @@ select.area{appearance:none;-webkit-appearance:none}
   </div>
   <div id="hint" class="hint"></div>
 
-  <div class="cnt"><span id="count">0 dots today</span></div>
+  <div class="cnt"><span id="count">0 weeds today</span></div>
 </div>
 
 <nav class="tabbar">
   <button id="toSetup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
-  <button id="toDots" class="on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/></svg>Dots</button>
-  <button id="toStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>Stats</button>
+  <button id="toDots" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 20V11M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/></svg>Garden</button>
+  <button id="toStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 19h18M6 19v-4M10 19v-7M14 19v-5M18 19V9"/></svg>Grow</button>
   <button id="toTonight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>Tonight</button>
 </nav>
 <div id="dotEd" class="ov"><div class="sheet2" id="dotEdBody"></div></div>
@@ -263,10 +301,14 @@ select.area{appearance:none;-webkit-appearance:none}
 </div>
 
 <div id="statsView" class="hide">
-  <div class="nav3"><button class="link" id="stBack">‹ Dots</button><span>Stats</span><button class="link" id="stTonight">Tonight ›</button></div>
+  <div class="nav3"><button class="link" id="stBack">‹ Dots</button><span>Grow</span><button class="link" id="stTonight">Tonight ›</button></div>
+  <div class="seg" id="gview" style="width:220px"><span data-g="garden" class="on">Garden</span><span data-g="detail">Details</span></div>
+  <div id="growBody"></div>
+  <div id="detailWrap" style="display:none">
   <div class="seg" id="mode" style="width:220px"><span data-m="dots" class="on">Dots</span><span data-m="bal">Balance</span></div>
   <div class="seg" id="seg"><span data-r="today" class="on">Today</span><span data-r="week">Week</span><span data-r="cycle">Cycle</span></div>
   <div id="stBody"><div class="muted" style="text-align:center">Loading…</div></div>
+  </div>
 </div>
 
 <div id="tonightView" class="hide">
@@ -305,19 +347,16 @@ const hint=(m,ms)=>{$('hint').textContent=m||'';if(ms)setTimeout(()=>{if($('hint
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/i,'');
   const s=S.session;paintCtl();if(!s||!s.id){$('timer').textContent='';return}
   const end=s.pausedAt||Date.now(),ms=end-s.start-s.pausedMs,m=Math.floor(ms/60000),h=Math.floor(m/60);
-  $('timer').textContent=(s.pausedAt?'paused ':'')+(h?h+':':'')+String(m%60).padStart(h?2:1,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')}
+  $('timer').textContent=(s.pausedAt?'paused ':'')+(h?h+':':'')+String(m%60).padStart(h?2:1,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');paintCtl()}
 
 function drawStrip(){const st=$('strip');st.innerHTML='';
   S.today.forEach((d,i)=>{const e=document.createElement('i');e.style.background=color(d.tag);
     const g=typeof d.gap==='number'?d.gap:0;e.style.marginLeft=(i?Math.min(40,4+g/3):0)+'px';e.title=d.time+' '+(d.tag||'');st.appendChild(e)});
-  $('count').textContent=S.today.length+(S.today.length===1?' dot':' dots')+' today'}
+  $('count').textContent=S.today.length+(S.today.length===1?' weed':' weeds')+' today';drawGarden()}
 
-function buildGrid(){const A=S.tags.filter(t=>t.side!=='Toward'),T=S.tags.filter(t=>t.side==='Toward'),rows=Math.max(1,Math.ceil(A.length/2),Math.ceil(T.length/2));
-  const cell=t=>`<button class="lb tag" data-k="${esc(t.key)}"><b style="color:${t.color}">${esc(t.short)}</b><span>${esc(t.key)}</span><i style="background:${t.color};box-shadow:0 0 8px ${t.color}aa"></i></button>`;
-  const fill=(L,side)=>L.map(cell).join('')+Array(rows*2-L.length).fill(`<button class="lb e" data-side="${side}" title="Add a tag"><b>+</b><span>&nbsp;</span></button>`).join('');
-  $('grid').className='halves';$('grid').innerHTML=`<div class="half a"><h4>Away</h4><div class="g2">${fill(A,'Away')}</div></div><div class="half t"><h4>Toward</h4><div class="g2">${fill(T,'Toward')}</div></div>`;
-  document.querySelectorAll('#grid .tag').forEach(b=>b.onclick=()=>tap(b.dataset.k));
-  document.querySelectorAll('#grid .lb.e').forEach(b=>b.onclick=()=>{if(S.tags.length>=12)return hint('12 tags is the most. Remove one in Setup first.',3000);editT='';newSide=b.dataset.side;show('setupView')})}
+function buildGrid(){const A=S.tags.filter(t=>t.side!=='Toward');
+  $('grid').className='grid weeds';$('grid').innerHTML=A.map(t=>`<button class="wd tag" data-k="${esc(t.key)}">${weedIcon(t.color)}<span>${esc(t.key)}</span></button>`).join('');
+  document.querySelectorAll('#grid .tag').forEach(b=>b.onclick=()=>tap(b.dataset.k))}
 
 function tap(tag,quiet){
   if(navigator.vibrate)navigator.vibrate(15);
@@ -355,9 +394,35 @@ $('noteIn').onkeydown=e=>{if(e.key==='Enter')saveNote();if(e.key==='Escape')$('n
 async function saveNote(){const txt=$('noteIn').value.trim();$('notebox').classList.remove('on');if(!txt||!last)return;
   const d=await saved(last);if(!d)return;if(d.queued)return noteQueued(d,txt);d.note=txt;run('addNote',d.row,txt).then(()=>hint('Note saved',1500)).catch(e=>hint('Note not saved: '+e.message))}
 
+// ---------- garden drawing ----------
+const CSSV=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+function plantSVG(stage,x,y,s,bloom){const P={leaf:CSSV('--leaf'),leaf2:CSSV('--leaf2'),stem:CSSV('--stem'),bloom:bloom||CSSV('--bloom'),soil:CSSV('--soil')};let o='';
+  if(stage<=0)return `<ellipse cx="${x}" cy="${y-2*s}" rx="${4*s}" ry="${2.4*s}" fill="${P.soil}"/><path d="M${x} ${y-3*s} q${1*s} ${-5*s} ${4*s} ${-6*s}" stroke="${P.stem}" stroke-width="${1.4*s}" fill="none" stroke-linecap="round"/>`;
+  const h=[0,12,20,30,40,48,54][Math.min(stage,6)]*s;
+  o+=`<path d="M${x} ${y} C${x-2*s} ${y-h*.4} ${x+2*s} ${y-h*.7} ${x} ${y-h}" stroke="${P.stem}" stroke-width="${1.7*s}" fill="none" stroke-linecap="round"/>`;
+  const n=Math.min(stage+1,6);
+  for(let i=0;i<n;i++){const yy=n>1?y-h*(.18+.66*i/(n-1)):y-h*.6,sd=i%2?-1:1,L=(9-i*.6)*s;
+    o+=`<path d="M${x} ${yy} q${sd*L*.5} ${-L*.9} ${sd*L} ${-L*.2} q${-sd*L*.5} ${L*.5} ${-sd*L} ${L*.2}z" fill="${i%2?P.leaf:P.leaf2}"/>`}
+  if(stage>=5){const r=(stage===5?5:7)*s;
+    if(stage===6)for(let a=0;a<5;a++){const g=a*72*Math.PI/180;o+=`<circle cx="${(x+Math.cos(g)*r*.7).toFixed(1)}" cy="${(y-h+Math.sin(g)*r*.7).toFixed(1)}" r="${(r*.55).toFixed(1)}" fill="${P.bloom}" opacity=".9"/>`}
+    o+=`<circle cx="${x}" cy="${y-h}" r="${(stage===6?r*.45:r*.6).toFixed(1)}" fill="${stage===6?'#F4D58D':P.bloom}"/>`}
+  return o}
+function weedSVG(x,y,c,s=1){return [[-3,9],[-1,13],[1,11],[3,8]].map(([dx,h])=>`<path d="M${x+dx*s} ${y} q${dx*s*.6} ${-h*s*.6} ${dx*s*1.8} ${-h*s}" stroke="${c}" stroke-width="${1.15*s}" fill="none" stroke-linecap="round"/>`).join('')}
+const weedIcon=c=>`<svg width="16" height="16" viewBox="0 0 20 20">${weedSVG(10,17,c,1.1)}</svg>`;
+const dropIcon=c=>`<svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="${c}"/></svg>`;
+const gArea=a=>((S.garden||{}).areas||[]).find(x=>x.name===a);
+function drawGarden(){const a=$('area').value,g=gArea(a),stage=g?g.stage:0,W=240,H=176;
+  const today=S.today.filter(d=>d.area===a);
+  let weeds='';const spots=[-58,-40,-24,22,38,56,-70,70,-12,10];
+  today.slice(-10).forEach((d,i)=>{weeds+=weedSVG(W/2+spots[i%spots.length],H-14+(i%3),d.tag?color(d.tag):CSSV('--mut'),1.15)});
+  const ground=`<path d="M0 ${H-14} Q${W*.3} ${H-24} ${W*.55} ${H-15} T${W} ${H-16} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
+  const sun=`<circle cx="${W/2}" cy="58" r="40" fill="${CSSV('--sun')}" opacity=".55"/>`;
+  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;
+  const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')):''}
+
 // ---------- what I'm doing ----------
 function setAct(v){$('act').value=v||'';$('actBtn').textContent=v||'None';$('actBtn').classList.toggle('empty',!v);drawActNote()}
-function setArea(a){$('area').value=a||'';$('areaBtn').textContent=a||'Pick an area'}
+function setArea(a){$('area').value=a||'';$('areaBtn').textContent=a||'Pick an area';if(S.garden)drawGarden()}
 function detailNow(){const v=$('act').value,a=$('area').value;return v?(((S.doingNotes||{})[a]||{})[v]||''):(S.detail||'')}
 function drawActNote(edit){const v=$('act').value,a=$('area').value,n=detailNow(),el=$('actNote');
   if(edit){el.className='noteRow';el.onclick=null;el.innerHTML=`<input id="anIn" maxlength="140" value="${esc(n)}" placeholder="${v?'Exactly what you\'re practising':'Details for right now'}"><button class="btn" id="anOk">OK</button>`;
@@ -423,6 +488,27 @@ function openDotEd(d,back,after){edArmed=false;let tag=d.tag||'';
       closeEd();const x=d.tmp?await saved(d):d;run('deleteDot',x.row).then(r=>{applyToday(r.today);hint('Dot deleted',1500);if(after)after()}).catch(e=>hint(e.message,4000))}};
   draw();$('dotEd').classList.add('on')}
 $('strip').onclick=openDotList;$('count').onclick=openDotList;
+
+// ---------- grow ----------
+let gView='garden';
+document.querySelectorAll('#gview span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#gview span').forEach(y=>y.classList.toggle('on',y===x));gView=x.dataset.g;
+  $('growBody').style.display=gView==='garden'?'block':'none';$('detailWrap').style.display=gView==='garden'?'none':'block';loadStats()});
+const BLOOMS=['#E9A6A0','#F2C27A','#B9B4F0','#9FD3C7','#F0B3C6','#C7B8E8','#F4D58D','#A8D5E2'];
+function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getGarden').then(G=>{S.garden=G;drawGarden();
+    const W=300,H=150,n=G.areas.length||1;
+    const bed=G.areas.map((a,i)=>{const x=20+(W-40)*(n===1?.5:i/(n-1));return plantSVG(a.stage,x,H-22,1.25,BLOOMS[i%BLOOMS.length])+a.todayWeeds.slice(0,3).map((t,k)=>weedSVG(x+(k%2?14:-14)+k,H-21,t?color(t):CSSV('--mut'),.8)).join('')+`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="${CSSV('--sub')}">${esc(a.name.split(' ')[0])}</text>`}).join('');
+    const ground=`<path d="M0 ${H-24} Q${W*.3} ${H-32} ${W*.55} ${H-25} T${W} ${H-26} V${H-14} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
+    const rows=G.areas.map((a,i)=>`<div class="grow-row"><svg width="30" height="40" viewBox="0 0 30 40">${plantSVG(a.stage,15,38,.62,BLOOMS[i%BLOOMS.length])}</svg><div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="bar"><i style="width:${Math.min(100,a.total/12*100).toFixed(0)}%"></i></div></div><span class="st">${esc(a.stageName)}</span></div>`).join('');
+    const wk=[];G.areas.forEach(a=>a.weeds.forEach((v,i)=>{wk[i]=(wk[i]||0)+v}));const mx=Math.max(1,...wk),last=wk[wk.length-1]||0,prev=wk.length>1?wk[wk.length-2]:null;
+    const bars=wk.map((v,i)=>`<div><i class="${i===wk.length-1?'now':''}" style="height:${Math.max(3,v/mx*70)}px"></i><span>W${i+1}</span></div>`).join('');
+    const water=G.areas.reduce((p,a)=>p+(a.water[a.water.length-1]||0),0);
+    $('growBody').innerHTML=`<div class="gh">Your garden · week ${G.week}</div><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin-bottom:8px">${ground}${bed}</svg>${rows}
+      <div class="cards" style="margin-top:12px"><div class="card"><div class="k">Watered this week</div><div class="v" style="font-family:var(--serif)">${Math.floor(water/60)} h ${String(water%60).padStart(2,'0')}</div></div>
+      <div class="card"><div class="k">Weeds this week</div><div class="v" style="font-family:var(--serif)">${last}${prev!=null?` <span style="font-size:12px;color:var(--accTx)">${last<prev?'↓ '+(prev-last):last>prev?'↑ '+(last-prev):'='}</span>`:''}</div></div></div>
+      <div class="sec">Weeds by week</div><div class="wbars">${bars}</div>
+      <div class="muted" style="margin-top:12px">Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth, and every two full weeks the plant grows a stage.</div>`})
+  .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 
 // ---------- balance ----------
 const EXS={Yes:100,Partial:50,No:0};
@@ -491,7 +577,7 @@ function drawSetup(){
       <div class="rowb"><button class="danger" id="aDel" style="margin:0">${a.fresh?'Cancel':armed==='a:'+a.name?'Tap again to delete':'Delete area'}</button><span style="flex:1"></span><button class="btn" id="aSave">${a.fresh?'Add area':'Save'}</button></div></div>`}).join('');
   const tch=t=>`<button class="tchip" data-k="${esc(t.key)}" style="background:${t.color}1f;color:${t.color}">${esc(t.short)} ${esc(t.key)}</button>`;
   h+=`<button class="link" id="aAdd" style="margin:4px 2px;color:var(--acc);font-size:13px">+ Add area</button>`;
-  ['Away','Toward'].forEach(sd=>{h+=`<div class="sec2" style="color:${sd==='Away'?'#F2A5A3':'#A8E6C6'}">${sd}</div><div>`+U.tags.filter(t=>(t.side||'Away')===sd).map(tch).join('')+
+  ['Away'].forEach(sd=>{h+=`<div class="sec2">Weeds</div><div>`+U.tags.filter(t=>(t.side||'Away')===sd).map(tch).join('')+
     (U.tags.length<12?`<button class="tchip" data-k="" data-side="${sd}" style="background:none;color:var(--acc)">+ Add</button>`:'')+'</div>'});
   if(editT!==null){const t0=U.tags.find(x=>x.key===editT),t=t0?Object.assign({},t0,{color:t0.raw||t0.color}):{key:'',short:'',color:SW[U.tags.length%SW.length],side:newSide||'Away'};
     h+=`<div class="acard open" id="tagEd" data-c="${t.color}" data-side="${t.side||'Away'}"><label class="fld big"><small>Tag</small><input id="tN" value="${esc(t.key)}" placeholder="e.g. Worry / Fear"></label>
@@ -550,7 +636,7 @@ $('toStats').onclick=()=>show('statsView');$('stBack').onclick=()=>show('tapView
 document.querySelectorAll('#seg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#seg span').forEach(y=>y.classList.remove('on'));x.classList.add('on');stRange=x.dataset.r;loadStats()});
 let stMode='dots';
 document.querySelectorAll('#mode span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#mode span').forEach(y=>y.classList.toggle('on',y===x));stMode=x.dataset.m;$('seg').style.display=stMode==='bal'?'none':'flex';loadStats()});
-function loadStats(){if(stMode==='bal')return loadBalance();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+function loadStats(){if(gView==='garden')return loadGrow();if(stMode==='bal')return loadBalance();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
   run('getStats',stRange).then(drawStats).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 const sideOf=k=>{const t=S.tags.find(x=>x.key===k);return t?(t.side==='Toward'?'T':'A'):''};
 function awayToward(G){const D=G.dots.filter(d=>sideOf(d.tag)),A=D.filter(d=>sideOf(d.tag)==='A'),T=D.filter(d=>sideOf(d.tag)==='T');
@@ -579,7 +665,6 @@ function drawStats(G){const D=G.dots,n=D.length,word=G.range==='today'?'today':G
   $('stBody').innerHTML=`<div style="text-align:center">${ring}</div>
    <div class="cards"><div class="card"><div class="k">Avg gap</div><div class="v">${avg}</div></div><div class="card"><div class="k">Longest</div><div class="v">${lon}</div></div>
    <div class="card"><div class="k">Main pull</div><div class="v" style="font-size:17px;color:${top?color(top):'inherit'}">${esc(top||'—')}</div></div><div class="card"><div class="k">Revisit tonight</div><div class="v" style="font-size:17px">${G.revisit}</div></div></div>
-   ${awayToward(G)}
    <div class="sec">Your day · all areas${G.range==='today'?'':' · by time of day'}</div>${tl(D)}${axis}
    <div class="sec">By area</div>${areas.map(a=>{const ds=D.filter(d=>d.area===a);return `<div class="arow"><span>${esc(a)}</span><span class="muted">${ds.length} dot${ds.length===1?'':'s'}</span></div>${tl(ds)}`}).join('')||'<div class="muted">No dots yet.</div>'}
    <div class="sec">Notes and quick picks you keep using</div>${G.repeated.length?G.repeated.map(r=>`<div class="nrow"><span><b>×${r.count}</b>${esc(r.note)}</span><i style="width:9px;height:9px;border-radius:50%;background:${color(r.tag)};display:inline-block"></i></div>`).join(''):'<div class="muted">Once a note or quick pick comes up twice, it shows here.</div>'}<div class="muted" style="text-align:center;margin-top:14px">Tap a dot on a timeline to change or delete it.</div>`;
@@ -599,7 +684,7 @@ function listen(){const R=window.SpeechRecognition||window.webkitSpeechRecogniti
 
 let endT=0;
 function paintCtl(){const s=S.session||{},on=!!s.id;
-  $('startBtn').classList.toggle('go',on&&!s.pausedAt);$('startBtn').textContent=!on?'Start':(s.pausedAt?'Resume':'Running');
+  $('startBtn').classList.toggle('go',on&&!s.pausedAt);$('startBtn').innerHTML=dropIcon(CSSV('--acc'))+(!on?'Start watering':(s.pausedAt?'Resume · '+($('timer').textContent.replace('paused ','')):($('timer').textContent||'Watering')));
   $('pauseBtn').classList.toggle('hold',on&&!!s.pausedAt);
   $('stopBtn').classList.toggle('end',Date.now()<endT);
   $('ring').classList.toggle('run',on&&!s.pausedAt);$('ring').classList.toggle('paused',on&&!!s.pausedAt)}
@@ -607,7 +692,7 @@ $('startBtn').onclick=()=>{S.session=Object.assign({},S.session,{id:S.session.id
 $('pauseBtn').onclick=()=>{if(S.session.id&&!S.session.pausedAt){S.session=Object.assign({},S.session,{pausedAt:Date.now()});tick()}run('sessionPause').then(s=>{S.session=s;tick()})};
 $('stopBtn').onclick=()=>{const had=!!(S.session&&S.session.id),area=$('area').value,task=$('act').value.trim(),det=detailNow(),act=task&&det?task+' — '+det:(task||det);S.detail='';
   endT=Date.now()+1500;S.session={};setAct('');tick();
-  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins;delete s.loggedRow;delete s.mins;S.session=s;tick();if(had&&row)checkin(row,area,task,mins)})};
+  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins;delete s.loggedRow;delete s.mins;S.session=s;tick();if(had&&row)checkin(row,area,task,mins);run('getGarden').then(g=>{S.garden=g;drawGarden()}).catch(()=>{})})};
 function checkin(row,area,act,mins){const A={ex:'',pr:'',note:''};
   const draw=()=>{$('chkBody').innerHTML=`<div class="t2">Session done<button class="link" id="ckSkip">Skip</button></div>
     <div class="muted">${esc(area)}${act?' · '+esc(act):''} · ${mins} min</div>
@@ -676,7 +761,7 @@ function printRev(){const go=L=>{const day=new Date().toLocaleDateString([], {we
   if(RV.view==='hist'&&RV.hist)go(RV.hist.filter(m=>m.date===RV.hist[0].date));else go(RV.list)}
 
 function applyInit(i){try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
-  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;
+  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;S.garden=i.garden||S.garden;
   // dots still waiting to be sent stay on the strip
   Qget().forEach(x=>S.today.push({queued:x.id,ts:x.ts,time:new Date(x.ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:x.area,activity:x.activity,tag:x.tag,note:x.note,gap:0}));
   last=S.today[S.today.length-1]||null;setAct(i.activity||'');buildGrid();drawStrip();tick()}

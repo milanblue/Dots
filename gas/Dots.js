@@ -52,8 +52,8 @@ function doGet(e) {
 function dotsInit() {
   const ss = SpreadsheetApp.getActive();
   dotsEnsure_(ss);
+  dotsRemoveToward_(ss);
   let cfg = dotsConfig_(ss);
-  if (dotsSeedToward_(ss, cfg)) cfg = dotsConfig_(ss);
   dotsTagRules_(ss, cfg);
   if (typeof boardSync_ === 'function') { try { boardSync_(ss); } catch (e) {} }
   const p = PropertiesService.getUserProperties();
@@ -69,6 +69,7 @@ function dotsInit() {
     doingNotes: dotsDoingNotes_(ss),
     chipSecs: dotsChipSecs_(),
     detail: p.getProperty('dotsDetail') || '',
+    garden: getGarden(),
   };
 }
 
@@ -548,7 +549,9 @@ function dotsConfig_(ss) {
     if (!color || color === '#ffffff') color = String(r[2]).trim() || '#878787';
     tags.push({ key, short: String(r[1]).trim() || key.slice(0, 2), color, side: /^toward/i.test(String(r[3]).trim()) ? 'Toward' : 'Away' });
   });
-  if (tags.length) cfg.tags = tags;
+  // The Toward side was retired: only the patterns you notice (weeds) are buttons.
+  const away = tags.filter(t => t.side !== 'Toward');
+  if (away.length) cfg.tags = away;
   const at = ss.getSheetByName('Areas');
   cfg.areas = at && at.getLastRow() > 1
     ? at.getRange(2, 1, at.getLastRow() - 1, 1).getValues().map(r => String(r[0]).trim()).filter(String)
@@ -1121,7 +1124,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1175,4 +1178,75 @@ function getBalance() {
     });
   }
   return { start, today, sessions: out };
+}
+
+// ---------- garden ----------
+// Focused time (the timer) waters each area's plant. Every weed (dot) in that area costs 10 minutes of water.
+// 3 hours of clean watering in a week = one full week of growth. Two full weeks grow the plant one stage:
+// seed → sprout → seedling → leafy → budding → bloom → full bloom (6 stages over a 12-week cycle).
+
+const GARDEN = { weedCost: 10, fullWeek: 180, weeksPerStage: 2, names: ['seed', 'sprout', 'seedling', 'leafy', 'budding', 'bloom', 'full bloom'] };
+
+function getGarden() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const c = dotsAreasSheet_(ss).getRange('I2:J2').getValues()[0];
+  let start = dotsDateKey_(c[0], tz), end = dotsDateKey_(c[1], tz);
+  if (!start) { start = Utilities.formatDate(new Date(Date.now() - 6 * 86400000), tz, 'yyyy-MM-dd'); end = ''; }
+  const dayN = k => Math.round((new Date(k + 'T12:00:00') - new Date(start + 'T12:00:00')) / 86400000);
+  const weeks = end ? Math.max(1, Math.ceil((dayN(end) + 1) / 7)) : 12;
+  const nowWeek = Math.max(0, Math.min(weeks - 1, Math.floor(dayN(today) / 7)));
+  const areas = dotsAreas_(ss), A = {};
+  areas.forEach(a => { A[a] = { name: a, water: Array(nowWeek + 1).fill(0), weeds: Array(nowWeek + 1).fill(0), todayWeeds: [] }; });
+  const sess = ss.getSheetByName('Sessions');
+  if (sess && sess.getLastRow() > 1) {
+    sess.getRange(2, 1, sess.getLastRow() - 1, 5).getValues().forEach(r => {
+      const d = dotsDateKey_(r[0], tz), w = d ? Math.floor(dayN(d) / 7) : -1, a = A[String(r[4] || '')];
+      if (a && w >= 0 && w <= nowWeek) a.water[w] += Number(r[3]) || 0;
+    });
+  }
+  const sh = ss.getSheetByName('Dots');
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(sh.getLastRow() - 1, 6000);
+    sh.getRange(sh.getLastRow() - n + 1, 1, n, 6).getValues().forEach(r => {
+      if (!(r[0] instanceof Date)) return;
+      const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), w = Math.floor(dayN(d) / 7), a = A[String(r[3] || '')];
+      if (!a || w < 0 || w > nowWeek) return;
+      a.weeds[w]++;
+      if (d === today) a.todayWeeds.push(String(r[5] || ''));
+    });
+  }
+  // A session still running waters too.
+  const s = dotsSession_(), live = s.id ? Math.max(0, Math.round(((s.pausedAt || Date.now()) - s.start - s.pausedMs) / 60000)) : 0;
+  const liveArea = PropertiesService.getUserProperties().getProperty('dotsArea') || '';
+  if (live && A[liveArea]) A[liveArea].water[nowWeek] += live;
+  const out = areas.map(a => {
+    const x = A[a];
+    const g = x.water.map((m, i) => Math.max(0, Math.min(1, (m - GARDEN.weedCost * x.weeds[i]) / GARDEN.fullWeek)));
+    const total = g.reduce((p, q) => p + q, 0);
+    const stage = Math.min(6, Math.floor(total / GARDEN.weeksPerStage));
+    return { name: a, water: x.water, weeds: x.weeds, growth: g, total: Math.round(total * 100) / 100, stage,
+      stageName: GARDEN.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % GARDEN.weeksPerStage) / GARDEN.weeksPerStage) * 100) / 100,
+      todayWeeds: x.todayWeeds };
+  });
+  return { week: nowWeek + 1, weeks, start, areas: out, rule: GARDEN };
+}
+
+/** Once: takes the retired Toward tags off the button list (dots already logged with them stay). */
+function dotsRemoveToward_(ss) {
+  const dp = PropertiesService.getDocumentProperties();
+  if (dp.getProperty('dotsTowardGone')) return;
+  dp.setProperty('dotsTowardGone', '1');
+  const s = ss.getSheetByName('Dot settings');
+  if (!s) return;
+  const r = s.getRange('B5:E16'), v = r.getValues(), bg = r.getBackgrounds();
+  const keep = v.map((row, i) => ({ row, bg: bg[i] })).filter(x => String(x.row[0]).trim() && !/^toward/i.test(String(x.row[3]).trim()));
+  if (keep.length === v.filter(x => String(x[0]).trim()).length) return;
+  r.clearContent().setBackground(null);
+  if (keep.length) {
+    s.getRange(5, 2, keep.length, 4).setValues(keep.map(x => x.row));
+    s.getRange(5, 2, keep.length, 4).setBackgrounds(keep.map(x => x.bg));
+  }
+  dp.deleteProperty('dotsTagRules');
 }
