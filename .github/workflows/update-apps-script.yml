@@ -1,0 +1,38 @@
+# Sends the data code in gas/ to Apps Script and updates the app's deployment.
+# Runs when anything in gas/ changes, or by hand from the Actions tab (Run workflow).
+name: Update Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['gas/**', '.github/workflows/update-apps-script.yml']
+  workflow_dispatch:
+
+env:
+  SCRIPT_ID: 1pmhUgMXo54DCVK5BLNKlPSLwCXdXJ_eOI1M5iy2Jb2zsUtCj7sS32tc0
+  DEPLOYMENT_ID: AKfycbxI8Cn1SsphcaA9FdWi-k5s7a5YuE2Ke3StBE-lriR0wp_DKYxwdZe7M_EEEC-tuh5Z
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install clasp
+        run: npm install -g @google/clasp@3
+      - name: Sign in (from the CLASPRC_JSON secret)
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          test -n "$CLASPRC_JSON" || { echo "The CLASPRC_JSON secret is missing."; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+      - name: Fetch the live project (keeps its settings and any other files)
+        run: mkdir work && cd work && clasp clone "$SCRIPT_ID" --rootDir .
+      - name: Put the new code in
+        run: cp gas/* work/ && ls work
+      - name: Push the code
+        run: cd work && clasp push --force
+      - name: Update the app's deployment to a new version
+        run: cd work && clasp redeploy "$DEPLOYMENT_ID" -d "Auto update ${GITHUB_SHA::7}"

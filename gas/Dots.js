@@ -1,0 +1,1178 @@
+/**
+ * DOTS — tap when you catch yourself pulled out of non-judgmental awareness.
+ *
+ * Add this file to the same Apps Script project as Code.gs, plus the HTML file "DotsApp".
+ * Then: Deploy → New deployment → Web app (Execute as: Me, Who has access: Only myself).
+ *
+ * Tabs it creates in your sheet (run "Dots: set up tabs" from the Dots menu once):
+ *   Dots      — one row per dot: when, area, activity, tag, note, gap since the last dot
+ *   Revision  — tonight's moments to replay: ones you starred, plus ones suggested automatically
+ *   Dot review — this week by area and tag, and the notes digest
+ */
+
+const DOTS = {
+  tags: [
+    { key: 'Worry',   short: 'Wo', color: '#BA7517' },
+    { key: 'Fear',    short: 'F',  color: '#E24B4A' },
+    { key: 'Desire',  short: 'D',  color: '#D85A30' },
+    { key: 'Need',    short: 'N',  color: '#D4537E' },
+    { key: 'Default', short: 'Df', color: '#878787' },
+    { key: 'Energy',  short: 'E',  color: '#7F77DD' },
+  ],
+  areas: ['Freelance', 'Own business', 'State Mastery', 'Golf', 'Family'],
+  // A tag repeating this many times in one area on one day becomes a suggested revision.
+  repeatTrigger: 3,
+  // Quick picks: at most this many per tag in an area, each at most chipMax characters.
+  chips: 6,
+  chipMax: 12,
+  // A note written this many times for a tag becomes a quick pick on its own.
+  chipAuto: 3,
+  // This many dots (any tag) within this many minutes is a "burst" and also becomes a suggestion.
+  burstCount: 3,
+  burstMinutes: 20,
+  head: ['Timestamp', 'Date', 'Time', 'Area', 'Activity', 'Tag', 'Note', 'Gap (min)', 'Session', 'Revisit'],
+  revHead: ['Date', 'Key', 'Moment', 'Source', 'What happened', 'Replayed', 'If-then for tomorrow', 'Added'],
+  font: 'Inter',
+};
+
+// ---------- web app ----------
+
+function doGet(e) {
+  // Once the app has a private key, this page only opens with it (…/exec?k=KEY). The installed app uses the API instead.
+  const key = PropertiesService.getScriptProperties().getProperty('DOTS_KEY');
+  if (key && (!e || !e.parameter || e.parameter.k !== key)) {
+    return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;padding:24px">Dots lives in the app now.</p>').setTitle('Dots');
+  }
+  return HtmlService.createTemplateFromFile('DotsApp').evaluate()
+    .setTitle('Dots')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
+}
+
+/** Everything the page needs when it opens. */
+function dotsInit() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  let cfg = dotsConfig_(ss);
+  if (dotsSeedToward_(ss, cfg)) cfg = dotsConfig_(ss);
+  dotsTagRules_(ss, cfg);
+  if (typeof boardSync_ === 'function') { try { boardSync_(ss); } catch (e) {} }
+  const p = PropertiesService.getUserProperties();
+  return {
+    tags: cfg.tags,
+    areas: dotsAreas_(ss),
+    area: p.getProperty('dotsArea') || dotsAreas_(ss)[0],
+    activity: p.getProperty('dotsActivity') || '',
+    session: dotsSession_(),
+    today: dotsToday_(ss),
+    chips: dotsChips_(ss, cfg),
+    doing: dotsDoing_(ss),
+    doingNotes: dotsDoingNotes_(ss),
+    chipSecs: dotsChipSecs_(),
+    detail: p.getProperty('dotsDetail') || '',
+  };
+}
+
+/** One tap: time, area, activity and tag in one row. Returns the dot plus any new suggestion. */
+function logDot(area, activity, tag, ts, note) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const sh = dotsEnsure_(ss);
+    const tz = ss.getSpreadsheetTimeZone();
+    const now = ts ? new Date(Number(ts)) : new Date();   // ts: a dot tapped while offline, sent later
+    const p = PropertiesService.getUserProperties();
+    p.setProperty('dotsArea', area || '');
+    p.setProperty('dotsActivity', activity || '');
+    const sess = dotsSession_();
+    const today = dotsToday_(ss);
+    // Gap: minutes since the last dot in this session, or since the session started.
+    let since = null;
+    const prev = today.filter(d => sess.id ? d.session === sess.id : true).pop();
+    if (prev) since = new Date(prev.ts);
+    else if (sess.id && sess.start) since = new Date(sess.start);
+    let gap = since ? Math.round((now - since) / 60000 - (prev ? 0 : sess.pausedMs / 60000)) : '';
+    if (gap !== '' && gap < 0) gap = 0;
+    const day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');   // the sheet reads this as a date in its own time zone
+    sh.appendRow([now, day, Utilities.formatDate(now, tz, 'h:mm a'), area || '', activity || '', tag || '', String(note || '').trim(), gap, sess.id || '', false]);
+    const row = sh.getLastRow();
+    sh.getRange(row, 1).setNumberFormat('yyyy-mm-dd h:mm:ss');
+    sh.getRange(row, 2).setNumberFormat('ddd mmm d');
+    sh.getRange(row, 10).insertCheckboxes();
+    const dot = { row, ts: now.getTime(), time: Utilities.formatDate(now, tz, 'h:mm a'), area, activity, tag, note: String(note || '').trim(), gap, session: sess.id || '' };
+    const suggestion = dotsSuggest_(ss, today.concat([dot]), dot);
+    dotsBoard_(ss);
+    return { dot, suggestion };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Adds or replaces the note on a dot. */
+function addNote(row, text) {
+  const sh = dotsEnsure_(SpreadsheetApp.getActive());
+  if (row < 2 || row > sh.getLastRow()) throw new Error('That dot is no longer there.');
+  sh.getRange(row, 7).setValue(String(text || '').trim());
+  dotsBoard_(SpreadsheetApp.getActive());
+  return true;
+}
+
+/** Stars a dot so it shows up in tonight's revision. */
+function markRevisit(row) {
+  const ss = SpreadsheetApp.getActive();
+  const sh = dotsEnsure_(ss);
+  const v = sh.getRange(row, 1, 1, DOTS.head.length).getValues()[0];
+  sh.getRange(row, 10).setValue(true);
+  const tz = ss.getSpreadsheetTimeZone();
+  const t = Utilities.formatDate(new Date(v[0]), tz, 'h:mm a');
+  const moment = [t, v[3], v[4], v[5]].filter(String).join(' · ');
+  dotsAddRevision_(ss, 'dot:' + row, moment, 'Starred', v[6]);
+  return true;
+}
+
+/** Removes the most recent dot (a mis-tap). */
+function undoLastDot() {
+  const sh = dotsEnsure_(SpreadsheetApp.getActive());
+  if (sh.getLastRow() < 2) return false;
+  sh.deleteRow(sh.getLastRow());
+  dotsBoard_(SpreadsheetApp.getActive());
+  return true;
+}
+
+// ---------- session timer ----------
+
+function sessionStart() {
+  const p = PropertiesService.getUserProperties();
+  const s = dotsSession_();
+  if (s.id && s.pausedAt) {          // resume
+    s.pausedMs += Date.now() - s.pausedAt;
+    s.pausedAt = 0;
+  } else if (!s.id) {
+    s.id = Utilities.formatDate(new Date(), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'MMdd-HHmm');
+    s.start = Date.now(); s.pausedMs = 0; s.pausedAt = 0;
+  }
+  p.setProperty('dotsSession', JSON.stringify(s));
+  return s;
+}
+
+function sessionPause() {
+  const s = dotsSession_();
+  if (s.id && !s.pausedAt) {
+    s.pausedAt = Date.now();
+    PropertiesService.getUserProperties().setProperty('dotsSession', JSON.stringify(s));
+  }
+  return s;
+}
+
+/**
+ * Stops the timer and records the block on the Sessions tab:
+ * date, start, end, active minutes (pauses left out), area, what you were doing, and its dots.
+ * Then clears "what you're doing" so the next block starts empty.
+ */
+function sessionStop(area, activity) {
+  const p = PropertiesService.getUserProperties();
+  const s = dotsSession_();
+  if (s.id && s.start) {
+    const ss = SpreadsheetApp.getActive();
+    dotsEnsure_(ss);
+    const tz = ss.getSpreadsheetTimeZone();
+    const end = s.pausedAt || Date.now();
+    const mins = Math.max(0, Math.round((end - s.start - s.pausedMs) / 60000));
+    const dots = ss.getSheetByName('Dots');
+    let count = 0;
+    if (dots.getLastRow() > 1) {
+      count = dots.getRange(2, 9, dots.getLastRow() - 1, 1).getValues().filter(r => String(r[0]) === s.id).length;
+    }
+    const sh = ss.getSheetByName('Sessions');
+    sh.appendRow([Utilities.formatDate(new Date(s.start), tz, 'yyyy-MM-dd'),
+      Utilities.formatDate(new Date(s.start), tz, 'h:mm a'), Utilities.formatDate(new Date(end), tz, 'h:mm a'),
+      mins, area || p.getProperty('dotsArea') || '', activity || '', count, s.id]);
+    sh.getRange(sh.getLastRow(), 1).setNumberFormat('ddd mmm d');
+    var loggedRow = sh.getLastRow();
+  }
+  p.deleteProperty('dotsSession');
+  p.setProperty('dotsActivity', '');
+  p.setProperty('dotsDetail', '');
+  return Object.assign(dotsSession_(), { loggedRow: loggedRow || 0, mins: s.id ? Math.max(0, Math.round(((s.pausedAt || Date.now()) - s.start - s.pausedMs) / 60000)) : 0 });
+}
+
+function dotsSession_() {
+  try {
+    const s = JSON.parse(PropertiesService.getUserProperties().getProperty('dotsSession') || '{}');
+    return { id: s.id || '', start: s.start || 0, pausedMs: s.pausedMs || 0, pausedAt: s.pausedAt || 0 };
+  } catch (e) {
+    return { id: '', start: 0, pausedMs: 0, pausedAt: 0 };
+  }
+}
+
+// ---------- tonight ----------
+
+/** Tonight's revision list, today's dots and the notes digest. */
+function getTonight() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const rv = ss.getSheetByName('Revision');
+  const tz = ss.getSpreadsheetTimeZone();
+  const key = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const out = [];
+  if (rv.getLastRow() > 1) {
+    rv.getRange(2, 1, rv.getLastRow() - 1, DOTS.revHead.length).getValues().forEach((r, i) => {
+      const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
+      // Today's moments, plus earlier ones not yet replayed.
+      if (d === key || r[5] !== true) {
+        out.push({ row: i + 2, date: d, today: d === key, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6], replay: dotsReplay_(rv, i + 2) });
+      }
+    });
+  }
+  out.sort((a, b) => (a.replayed - b.replayed) || (a.source === 'Suggested' ? -1 : 1) - (b.source === 'Suggested' ? -1 : 1));
+  return { moments: out, today: dotsToday_(ss), digest: dotsDigest_(ss, 7) };
+}
+
+/** Saves one revision moment. */
+function saveRevision(row, what, replayed, ifthen, replay) {
+  const rv = SpreadsheetApp.getActive().getSheetByName('Revision');
+  if (replay) replayed = replay === 'Yes';
+  rv.getRange(row, 5, 1, 3).setValues([[String(what || ''), !!replayed, String(ifthen || '')]]);
+  if (replay) {
+    if (rv.getRange('I1').getValue() === '') rv.getRange('I1').setValue('Replay').setFontWeight('bold').setBackground('#f3f3f3');
+    rv.getRange(row, 9).setValue(replay);
+  }
+  return true;
+}
+
+function dotsReplay_(rv, row) {
+  if (rv.getLastColumn() < 9) return '';
+  return String(rv.getRange(row, 9).getValue() || '');
+}
+
+/** Moments from the last few weeks, newest first, for the History tab. */
+function getRevisionHistory(days) {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const rv = ss.getSheetByName('Revision'), tz = ss.getSpreadsheetTimeZone();
+  const since = Utilities.formatDate(new Date(Date.now() - (days || 21) * 86400000), tz, 'yyyy-MM-dd');
+  const out = [];
+  if (rv.getLastRow() > 1) {
+    const w = Math.max(9, Math.min(rv.getLastColumn(), 9));
+    rv.getRange(2, 1, rv.getLastRow() - 1, w).getValues().forEach((r, i) => {
+      const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
+      if (d < since || !r[2]) return;
+      out.push({ row: i + 2, date: d, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6], replay: String(r[8] || (r[5] === true ? 'Yes' : '')) });
+    });
+  }
+  return out.reverse();
+}
+
+/** Adds your own moment (typed or picked from today's dots). */
+function addMoment(text) {
+  const ss = SpreadsheetApp.getActive();
+  dotsAddRevision_(ss, 'me:' + Date.now(), String(text || '').trim(), 'Me', '');
+  return true;
+}
+
+// ---------- suggestions ----------
+
+function dotsSuggest_(ss, today, dot) {
+  const cfg = dotsConfig_(ss);
+  const made = [];
+  if (dot.tag) {
+    const same = today.filter(d => d.tag === dot.tag && d.area === dot.area);
+    if (same.length >= cfg.repeatTrigger) {
+      const times = same.map(d => d.time).join(', ');
+      const notes = same.map(d => d.note).filter(String);
+      const moment = `${dot.tag} ×${same.length} in ${dot.area || 'no area'} (${times})`;
+      dotsAddRevision_(ss, `rep:${dot.area}|${dot.tag}`, moment, 'Suggested', notes.join(' / '));
+      made.push(moment);
+    }
+  }
+  const win = today.filter(d => dot.ts - d.ts <= cfg.burstMinutes * 60000);
+  if (win.length >= cfg.burstCount) {
+    const span = Math.max(1, Math.round((dot.ts - win[0].ts) / 60000));
+    const what = [...new Set(win.map(d => d.activity || d.area).filter(String))].join(', ');
+    const tags = [...new Set(win.map(d => d.tag).filter(String))].join(', ') || 'untagged';
+    const moment = `Burst: ${win.length} dots in ${span} min · ${what} · ${tags}`;
+    dotsAddRevision_(ss, `burst:${win[0].row}`, moment, 'Suggested', '');
+    made.push(moment);
+  }
+  return made.length ? made[made.length - 1] : null;
+}
+
+/** Adds a revision moment, or updates the text of one with the same key today. */
+function dotsAddRevision_(ss, key, moment, source, what) {
+  const rv = ss.getSheetByName('Revision');
+  const tz = ss.getSpreadsheetTimeZone();
+  const now = new Date();
+  const day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  if (rv.getLastRow() > 1) {
+    const vals = rv.getRange(2, 1, rv.getLastRow() - 1, 2).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      const d = vals[i][0] instanceof Date ? Utilities.formatDate(vals[i][0], tz, 'yyyy-MM-dd') : String(vals[i][0]);
+      if (d === day && vals[i][1] === key) {
+        rv.getRange(i + 2, 3).setValue(moment);
+        if (what && !rv.getRange(i + 2, 5).getValue()) rv.getRange(i + 2, 5).setValue(what);
+        return i + 2;
+      }
+    }
+  }
+  rv.appendRow([day, key, moment, source, what || '', false, '', now]);
+  const r = rv.getLastRow();
+  rv.getRange(r, 1).setNumberFormat('ddd mmm d');
+  rv.getRange(r, 6).insertCheckboxes();
+  rv.getRange(r, 8).setNumberFormat('h:mm a');
+  return r;
+}
+
+// ---------- digest ----------
+
+/**
+ * Notes from the last `days` days.
+ * repeated: notes you keep writing (same words), most frequent first.
+ * byTag: each tag, most frequent first, with its notes in time order.
+ */
+function dotsDigest_(ss, days) {
+  const sh = ss.getSheetByName('Dots');
+  const tz = ss.getSpreadsheetTimeZone();
+  const since = Date.now() - days * 86400000;
+  const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, DOTS.head.length).getValues() : [];
+  const dots = rows.filter(r => r[0] instanceof Date && r[0].getTime() >= since).map(r => ({
+    ts: r[0].getTime(), when: Utilities.formatDate(r[0], tz, 'EEE h:mm a'), area: r[3], activity: r[4], tag: r[5], note: String(r[6] || '').trim(),
+  }));
+  const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  const rep = {};
+  dots.filter(d => d.note).forEach(d => {
+    const k = norm(d.note);
+    if (!k) return;
+    rep[k] = rep[k] || { note: d.note, count: 0, tags: new Set(), areas: new Set(), last: '' };
+    rep[k].count++; rep[k].tags.add(d.tag || 'untagged'); rep[k].areas.add(d.area || '—'); rep[k].last = d.when;
+  });
+  const repeated = Object.values(rep).filter(x => x.count > 1).sort((a, b) => b.count - a.count)
+    .map(x => ({ note: x.note, count: x.count, tags: [...x.tags].join(', '), areas: [...x.areas].join(', '), last: x.last }));
+  const byTag = {};
+  dots.forEach(d => {
+    const t = d.tag || 'Untagged';
+    byTag[t] = byTag[t] || { tag: t, count: 0, notes: [] };
+    byTag[t].count++;
+    if (d.note) byTag[t].notes.push({ when: d.when, area: d.area, activity: d.activity, note: d.note });
+  });
+  const tags = Object.values(byTag).sort((a, b) => b.count - a.count);
+  return { days, total: dots.length, noted: dots.filter(d => d.note).length, repeated, byTag: tags };
+}
+
+/** Writes the digest to a Google Doc (one doc, refreshed each time) and returns its link. */
+function makeDigestDoc() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const g = dotsDigest_(ss, 7);
+  const p = PropertiesService.getDocumentProperties();
+  let doc;
+  try { doc = DocumentApp.openById(p.getProperty('dotsDigestDoc')); } catch (e) { doc = null; }
+  if (!doc) { doc = DocumentApp.create('Dot notes digest'); p.setProperty('dotsDigestDoc', doc.getId()); }
+  const b = doc.getBody();
+  b.clear();
+  const tz = ss.getSpreadsheetTimeZone();
+  b.appendParagraph('Dot notes · last 7 days').setHeading(DocumentApp.ParagraphHeading.TITLE);
+  b.appendParagraph(`${g.total} dots, ${g.noted} with notes. Updated ${Utilities.formatDate(new Date(), tz, 'EEE MMM d, h:mm a')}.`);
+  b.appendParagraph('Notes you keep writing').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  if (!g.repeated.length) b.appendParagraph('No repeated notes yet.');
+  g.repeated.forEach(r => b.appendListItem(`×${r.count}  ${r.note}  (${r.tags} · ${r.areas} · last ${r.last})`));
+  b.appendParagraph('By tag, in time order').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  g.byTag.forEach(t => {
+    b.appendParagraph(`${t.tag} · ${t.count} dots`).setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    if (!t.notes.length) b.appendParagraph('No notes yet. Next time this one shows up, say a line about what happened.');
+    t.notes.forEach(n => b.appendListItem(`${n.when} · ${[n.area, n.activity].filter(String).join(' · ')} — ${n.note}`));
+  });
+  b.appendParagraph('Tonight\'s revision').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  getTonight().moments.filter(m => m.today).forEach(m =>
+    b.appendListItem(`${m.replayed ? '✓ ' : ''}${m.moment}${m.what ? ' — ' + m.what : ''}${m.ifthen ? ' → ' + m.ifthen : ''}`));
+  doc.saveAndClose();
+  return doc.getUrl();
+}
+
+// ---------- sheet setup ----------
+
+/** Menu: creates or tidies the Dots, Revision and Dot review tabs. Safe to re-run. */
+function dotsSetup() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  PropertiesService.getDocumentProperties().deleteProperty('dotsTagRules');
+  dotsTagRules_(ss, dotsConfig_(ss));
+  if (typeof buildBoard === 'function') buildBoard();
+  else dotsReview_(ss);
+}
+
+function dotsMenu_() {
+  SpreadsheetApp.getUi().createMenu('Dots')
+    .addItem('Build / refresh Today (apply settings)', 'dotsSetup')
+    .addItem('Make notes digest (Google Doc)', 'dotsDigestMenu')
+    .addToUi();
+}
+
+function dotsDigestMenu() {
+  const url = makeDigestDoc();
+  const html = HtmlService.createHtmlOutput(`<p style="font-family:sans-serif">Digest ready: <a href="${url}" target="_blank">open the document</a></p>`).setWidth(320).setHeight(80);
+  SpreadsheetApp.getUi().showModelessDialog(html, 'Dot notes digest');
+}
+
+function dotsEnsure_(ss) {
+  let sh = ss.getSheetByName('Dots');
+  if (!sh) {
+    sh = ss.insertSheet('Dots');
+    sh.getRange(1, 1, 1, DOTS.head.length).setValues([DOTS.head]).setFontWeight('bold').setBackground('#f3f3f3');
+    sh.setFrozenRows(1);
+    [150, 90, 70, 110, 200, 80, 300, 70, 90, 60].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+    sh.getRange('G:G').setWrap(true);
+  }
+  if (!ss.getSheetByName('Dot settings')) dotsSettingsTab_(ss);
+  if (!ss.getSheetByName('Areas')) dotsAreasTab_(ss);
+  if (!ss.getSheetByName('Sessions')) {
+    const se = ss.insertSheet('Sessions');
+    se.getRange(1, 1, 1, 8).setValues([['Date', 'Start', 'End', 'Active min', 'Area', 'What you were doing', 'Dots', 'Session']])
+      .setFontWeight('bold').setBackground('#f3f3f3');
+    se.setFrozenRows(1);
+    [100, 80, 80, 80, 120, 280, 60, 90].forEach((w, i) => se.setColumnWidth(i + 1, w));
+    se.hideColumns(8);
+  }
+  let rv = ss.getSheetByName('Revision');
+  if (!rv) {
+    rv = ss.insertSheet('Revision');
+    rv.getRange(1, 1, 1, DOTS.revHead.length).setValues([DOTS.revHead]).setFontWeight('bold').setBackground('#f3f3f3');
+    rv.setFrozenRows(1);
+    [90, 10, 320, 90, 280, 80, 280, 70].forEach((w, i) => rv.setColumnWidth(i + 1, w));
+    rv.hideColumns(2);
+    rv.getRange('C:G').setWrap(true);
+    rv.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('Suggested').setFontColor('#854F0B').setBackground('#FAEEDA').setRanges([rv.getRange('D2:D')]).build()]);
+  }
+  return sh;
+}
+
+/** Dot review: this week's tags by area, and the busiest hours. Formulas read the Dots tab. */
+function dotsReview_(ss) {
+  let s = ss.getSheetByName('Dot review');
+  if (!s) s = ss.insertSheet('Dot review');
+  s.clear();
+  s.setHiddenGridlines(true);
+  s.setColumnWidth(1, 24);
+  const wk = 'Dots!$B$2:$B';
+  const start = '(TODAY()-WEEKDAY(TODAY(),3))';
+  s.getRange('B2').setValue('Dot review · this week').setFontSize(18).setFontWeight('bold');
+  s.getRange('B3').setValue('Share of each tag by area. Darker means that pull shows up more there.').setFontColor('#6b6b6b');
+  const tags = dotsConfig_(ss).tags.map(t => t.key);
+  s.getRange(5, 2, 1, tags.length + 2).setValues([['Area', 'Dots'].concat(tags)]).setFontWeight('bold').setBackground('#f3f3f3');
+  const areas = dotsAreas_(ss).concat(['All areas']);
+  areas.forEach((a, i) => {
+    const r = 6 + i;
+    s.getRange(r, 2).setValue(a);
+    const cond = a === 'All areas' ? '' : `,Dots!$D$2:$D,$B${r}`;
+    s.getRange(r, 3).setFormula(`=COUNTIFS(${wk},">="&${start}${cond})`);
+    tags.forEach((t, j) => {
+      const c = 4 + j;
+      const col = String.fromCharCode(64 + c);
+      s.getRange(r, c).setFormula(`=IF($C${r}=0,"",COUNTIFS(${wk},">="&${start}${cond},Dots!$F$2:$F,${col}$5)/$C${r})`);
+    });
+  });
+  const last = 5 + areas.length;
+  s.getRange(6, 4, areas.length, tags.length).setNumberFormat('0%;;""').setHorizontalAlignment('center');
+  s.getRange(6, 3, areas.length, 1).setHorizontalAlignment('center');
+  s.getRange(last, 2, 1, tags.length + 2).setFontWeight('bold').setBorder(true, null, null, null, null, null);
+  s.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule()
+    .setGradientMinpointWithValue('#ffffff', SpreadsheetApp.InterpolationType.NUMBER, '0')
+    .setGradientMaxpointWithValue('#F0997B', SpreadsheetApp.InterpolationType.NUMBER, '1')
+    .setRanges([s.getRange(6, 4, areas.length, tags.length)]).build()]);
+  // Average gap between dots, per area (longer is better).
+  const g0 = last + 2;
+  s.getRange(g0, 2).setValue('Space between dots · this week').setFontWeight('bold');
+  s.getRange(g0 + 1, 2, 1, 3).setValues([['Area', 'Avg gap (min)', 'Longest (min)']]).setFontWeight('bold').setBackground('#f3f3f3');
+  dotsAreas_(ss).forEach((a, i) => {
+    const r = g0 + 2 + i;
+    s.getRange(r, 2).setValue(a);
+    s.getRange(r, 3).setFormula(`=IFERROR(ROUND(AVERAGEIFS(Dots!$H$2:$H,${wk},">="&${start},Dots!$D$2:$D,$B${r},Dots!$H$2:$H,">0")),"")`);
+    s.getRange(r, 4).setFormula(`=IFERROR(MAXIFS(Dots!$H$2:$H,${wk},">="&${start},Dots!$D$2:$D,$B${r}),"")`);
+  });
+  s.getRange(g0 + 2, 3, dotsAreas_(ss).length, 2).setHorizontalAlignment('center');
+  s.setColumnWidth(2, 140);
+  for (let c = 3; c <= tags.length + 3; c++) s.setColumnWidth(c, 90);
+}
+
+// ---------- helpers ----------
+
+function dotsAreas_(ss) {
+  const own = dotsConfig_(ss).areas;
+  if (own.length) return own;
+  const g = ss.getSheetByName('Goals');
+  const set = [];
+  if (g && g.getLastRow() > 1) {
+    g.getRange(2, 1, g.getLastRow() - 1, 1).getValues().forEach(([a]) => {
+      a = String(a).trim();
+      if (a && set.indexOf(a) < 0) set.push(a);
+    });
+  }
+  DOTS.areas.forEach(a => { if (set.indexOf(a) < 0) set.push(a); });
+  return set;
+}
+
+function dotsToday_(ss) {
+  const sh = ss.getSheetByName('Dots');
+  if (!sh || sh.getLastRow() < 2) return [];
+  const tz = ss.getSpreadsheetTimeZone();
+  const key = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const n = Math.min(sh.getLastRow() - 1, 400);           // today's dots are always near the bottom
+  const first = sh.getLastRow() - n + 1;
+  return sh.getRange(first, 1, n, DOTS.head.length).getValues()
+    .map((r, i) => ({ r, row: first + i }))
+    .filter(x => x.r[0] instanceof Date && Utilities.formatDate(x.r[0], tz, 'yyyy-MM-dd') === key)
+    .map(({ r, row }) => ({
+      row, ts: r[0].getTime(), time: Utilities.formatDate(r[0], tz, 'h:mm a'), area: r[3], activity: r[4],
+      tag: r[5], note: r[6], gap: r[7], session: String(r[8] || ''), revisit: r[9] === true,
+    }));
+}
+
+// ---------- Dot settings tab ----------
+
+/**
+ * Reads the Dot settings tab. Tags: name, letters on the button, and the colour you fill the
+ * third cell with. Areas: one per row. Rules: the numbers that make a suggestion.
+ * The web app reads this each time it opens, so no redeploy is needed after an edit.
+ */
+function dotsConfig_(ss) {
+  const s = ss.getSheetByName('Dot settings');
+  const cfg = { tags: DOTS.tags, areas: [], repeatTrigger: DOTS.repeatTrigger, burstCount: DOTS.burstCount, burstMinutes: DOTS.burstMinutes };
+  if (!s) return cfg;
+  const vals = s.getRange('B5:E16').getValues();
+  const fills = s.getRange('D5:D16').getBackgrounds();
+  const tags = [];
+  vals.forEach((r, i) => {
+    const key = String(r[0]).trim();
+    if (!key) return;
+    let color = String(fills[i][0] || '').toLowerCase();
+    if (!color || color === '#ffffff') color = String(r[2]).trim() || '#878787';
+    tags.push({ key, short: String(r[1]).trim() || key.slice(0, 2), color, side: /^toward/i.test(String(r[3]).trim()) ? 'Toward' : 'Away' });
+  });
+  if (tags.length) cfg.tags = tags;
+  const at = ss.getSheetByName('Areas');
+  cfg.areas = at && at.getLastRow() > 1
+    ? at.getRange(2, 1, at.getLastRow() - 1, 1).getValues().map(r => String(r[0]).trim()).filter(String)
+    : s.getRange('F5:F20').getValues().map(r => String(r[0]).trim()).filter(String);
+  const n = (a, d) => { const v = Number(s.getRange(a).getValue()); return v > 0 ? v : d; };
+  cfg.repeatTrigger = n('J5', DOTS.repeatTrigger);
+  cfg.burstCount = n('J6', DOTS.burstCount);
+  cfg.burstMinutes = n('J7', DOTS.burstMinutes);
+  return cfg;
+}
+
+/** Creates the Dot settings tab with the current buttons, areas and rules. */
+function dotsSettingsTab_(ss) {
+  const areas = dotsAreas_(ss);
+  const s = ss.insertSheet('Dot settings');
+  s.setHiddenGridlines(true);
+  s.setColumnWidth(1, 24);
+  s.getRange('B2').setValue('Dot settings').setFontSize(18).setFontWeight('bold');
+  s.getRange('B3').setValue('Edit here, then reload the Dots page. To change a colour, fill the Colour cell (paint bucket). Run Dots → Set up tabs / apply settings to recolour the Dots tab.')
+    .setFontColor('#6b6b6b');
+  s.getRange('B4:E4').setValues([['Tag (button name)', 'Letters on button', 'Colour', 'Side']]).setFontWeight('bold').setBackground('#f3f3f3');
+  s.getRange(5, 2, DOTS.tags.length, 2).setValues(DOTS.tags.map(t => [t.key, t.short]));
+  s.getRange(5, 4, DOTS.tags.length, 1).setBackgrounds(DOTS.tags.map(t => [t.color]));
+  s.getRange('B5:D16').setBorder(null, null, true, null, null, true, '#e5e5e5', SpreadsheetApp.BorderStyle.SOLID);
+  s.getRange('F4').setValue('Areas').setFontWeight('bold').setBackground('#f3f3f3');
+  s.getRange(5, 6, areas.length, 1).setValues(areas.map(a => [a]));
+  s.getRange('H4:J4').setValues([['Suggest a revision when…', '', 'Number']]).setFontWeight('bold').setBackground('#f3f3f3');
+  s.getRange('H5:J7').setValues([
+    ['Same tag, same area, same day', '', DOTS.repeatTrigger],
+    ['Dots close together (count)', '', DOTS.burstCount],
+    ['…within this many minutes', '', DOTS.burstMinutes]]);
+  s.getRange('B19').setValue('Up to 12 tags. Leave a row blank to remove a button. Areas show in the page\'s area menu; leave them all blank to use your Goals areas.')
+    .setFontColor('#6b6b6b').setFontSize(9);
+  [160, 120, 80, 24, 160, 24, 220, 10, 70].forEach((w, i) => s.setColumnWidth(i + 2, w));
+}
+
+/** Colours the Tag column on the Dots tab and keeps its dropdown in step with the settings. */
+function dotsTagRules_(ss, cfg) {
+  const sh = ss.getSheetByName('Dots');
+  if (!sh) return;
+  const key = cfg.tags.map(t => t.key + t.color).join('|');
+  const p = PropertiesService.getDocumentProperties();
+  if (p.getProperty('dotsTagRules') === key) return;
+  sh.setConditionalFormatRules(cfg.tags.map(t => SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo(t.key).setFontColor(t.color).setBold(true).setRanges([sh.getRange('F2:F')]).build()));
+  sh.getRange('F2:F').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(cfg.tags.map(t => t.key), true).setAllowInvalid(true).build());
+  p.setProperty('dotsTagRules', key);
+}
+
+/** Refreshes the Today log if the Board file is in the project. */
+function dotsBoard_(ss) {
+  if (typeof boardFillLog_ === 'function') { try { boardFillLog_(ss); } catch (e) {} }
+}
+
+// ---------- quick picks ----------
+
+/**
+ * Quick picks for each area and tag: { area: { tag: [..] } }.
+ * Yours from the Areas tab first, then any note you've written at least three times
+ * for that area and tag in the last 30 days (12 characters or fewer).
+ */
+function dotsChips_(ss, cfg) {
+  const out = {};
+  dotsPicks_(ss).forEach(p => {
+    out[p.area] = out[p.area] || {};
+    (out[p.area][p.tag] = out[p.area][p.tag] || []).push(p.pick);
+  });
+  const sh = ss.getSheetByName('Dots');
+  const since = Date.now() - 30 * 86400000, counts = {};
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(sh.getLastRow() - 1, 3000);
+    sh.getRange(sh.getLastRow() - n + 1, 1, n, 7).getValues().forEach(r => {
+      if (!(r[0] instanceof Date) || r[0].getTime() < since) return;
+      const area = String(r[3] || ''), tag = String(r[5] || ''), note = String(r[6] || '').trim();
+      if (!tag || !note || note.length > DOTS.chipMax) return;
+      const k = area + '|' + tag + '|' + note.toLowerCase();
+      counts[k] = counts[k] || { area, tag, note, n: 0 };
+      counts[k].n++;
+    });
+  }
+  Object.values(counts).filter(x => x.n >= DOTS.chipAuto).sort((a, b) => b.n - a.n).forEach(x => {
+    out[x.area] = out[x.area] || {};
+    const list = out[x.area][x.tag] = out[x.area][x.tag] || [];
+    if (!list.some(y => y.toLowerCase() === x.note.toLowerCase())) list.push(x.note);
+  });
+  Object.keys(out).forEach(a => Object.keys(out[a]).forEach(t => { out[a][t] = out[a][t].slice(0, DOTS.chips); }));
+  return out;
+}
+
+// ---------- stats ----------
+
+/** Dots for the Stats page: today, this week (from Monday) or this cycle (last 12 weeks). */
+function getStats(range) {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const tz = ss.getSpreadsheetTimeZone();
+  const now = new Date();
+  const todayKey = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  let back = 0;
+  if (range === 'week') back = Number(Utilities.formatDate(now, tz, 'u')) - 1;
+  if (range === 'cycle') back = 83;
+  const startKey = Utilities.formatDate(new Date(now.getTime() - back * 86400000), tz, 'yyyy-MM-dd');
+  const sh = ss.getSheetByName('Dots');
+  const dots = [];
+  if (sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, DOTS.head.length).getValues().forEach((r, i) => {
+      if (!(r[0] instanceof Date)) return;
+      const key = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+      if (key < startKey || key > todayKey) return;
+      const hm = Utilities.formatDate(r[0], tz, 'H:m').split(':');
+      dots.push({ row: i + 2, activity: String(r[4] || ''), day: key, time: Utilities.formatDate(r[0], tz, 'h:mm a'), min: Number(hm[0]) * 60 + Number(hm[1]),
+        area: String(r[3] || ''), tag: String(r[5] || ''), note: String(r[6] || '').trim(), gap: typeof r[7] === 'number' ? r[7] : '' });
+    });
+  }
+  // Notes and quick picks used at least twice in this range.
+  const rep = {};
+  dots.filter(d => d.note).forEach(d => {
+    const k = d.note.toLowerCase();
+    rep[k] = rep[k] || { note: d.note, count: 0, tags: {} };
+    rep[k].count++; rep[k].tags[d.tag] = (rep[k].tags[d.tag] || 0) + 1;
+  });
+  const repeated = Object.values(rep).filter(x => x.count > 1).sort((a, b) => b.count - a.count).slice(0, 6)
+    .map(x => ({ note: x.note, count: x.count, tag: Object.keys(x.tags).sort((a, b) => x.tags[b] - x.tags[a])[0] }));
+  // Moments waiting for tonight's revision.
+  let revisit = 0;
+  const rv = ss.getSheetByName('Revision');
+  if (rv.getLastRow() > 1) {
+    rv.getRange(2, 1, rv.getLastRow() - 1, 6).getValues().forEach(r => {
+      const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
+      if (r[2] && r[5] !== true && (d === todayKey || d < todayKey)) revisit++;
+    });
+  }
+  // The same stretch just before, for "Toward ↑ from …".
+  const prevTags = [];
+  if (range !== 'cycle' && sh.getLastRow() > 1) {
+    const len = range === 'week' ? 7 : 1;
+    const pEnd = Utilities.formatDate(new Date(new Date(startKey + 'T12:00:00').getTime() - 86400000), tz, 'yyyy-MM-dd');
+    const pStart = Utilities.formatDate(new Date(new Date(startKey + 'T12:00:00').getTime() - len * 86400000), tz, 'yyyy-MM-dd');
+    const n = Math.min(sh.getLastRow() - 1, 4000);
+    sh.getRange(sh.getLastRow() - n + 1, 1, n, 6).getValues().forEach(r => {
+      if (!(r[0] instanceof Date)) return;
+      const k = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+      if (k >= pStart && k <= pEnd && r[5]) prevTags.push(String(r[5]));
+    });
+  }
+  return { range: range || 'today', dots, repeated, revisit, prevTags };
+}
+
+// ---------- setup page ----------
+// The Areas tab holds three small tables the Setup page edits:
+//   A:C  Area | Goal | Goal date        E:G  Area | Tag | Quick pick        I:J  Cycle starts | Cycle ends
+
+function dotsAreasTab_(ss) {
+  const old = ss.getSheetByName('Dot settings');
+  const areas = old ? old.getRange('F5:F20').getValues().map(r => String(r[0]).trim()).filter(String) : [];
+  const list = areas.length ? areas : dotsAreas_(ss);
+  const t = ss.insertSheet('Areas');
+  t.getRange('A1:C1').setValues([['Area', 'Goal', 'Goal date']]);
+  t.getRange('E1:G1').setValues([['Area', 'Tag', 'Quick pick']]);
+  t.getRange('I1:J1').setValues([['Cycle starts', 'Cycle ends']]);
+  t.getRange('L1:M1').setValues([['Area', 'What I\'m doing']]);
+  t.getRange('A1:M1').setFontWeight('bold').setBackground('#f3f3f3');
+  ['D1', 'H1', 'K1'].forEach(a => t.getRange(a).setBackground(null));
+  if (list.length) t.getRange(2, 1, list.length, 1).setValues(list.map(a => [a]));
+  const tz = ss.getSpreadsheetTimeZone(), now = new Date();
+  const back = Number(Utilities.formatDate(now, tz, 'u')) - 1;           // this Monday
+  const start = new Date(now.getTime() - back * 86400000);
+  t.getRange('I2:J2').setValues([[Utilities.formatDate(start, tz, 'yyyy-MM-dd'),
+    Utilities.formatDate(new Date(start.getTime() + 83 * 86400000), tz, 'yyyy-MM-dd')]]);
+  t.getRange('C2:C').setNumberFormat('mmm d, yyyy');
+  t.getRange('I2:J2').setNumberFormat('mmm d, yyyy');
+  [140, 300, 100, 20, 140, 110, 140, 20, 110, 110, 20, 140, 220].forEach((w, i) => t.setColumnWidth(i + 1, w));
+  dotsSeedDoing_(ss, t);
+  t.setFrozenRows(1);
+  try { ss.setNamedRange('CycleStart', t.getRange('I2')); } catch (e) {}
+  if (old && areas.length) {
+    old.getRange('F5:F20').clearContent();
+    old.getRange('F4').setValue('Areas → now on the Areas tab');
+  }
+  return t;
+}
+
+function dotsAreasSheet_(ss) {
+  const t = ss.getSheetByName('Areas') || dotsAreasTab_(ss);
+  if (t.getRange('L1').getValue() === '') {                 // tabs made before the task list existed
+    t.getRange('L1:M1').setValues([['Area', 'What I\'m doing']]).setFontWeight('bold').setBackground('#f3f3f3');
+    t.setColumnWidth(12, 140); t.setColumnWidth(13, 220);
+    dotsSeedDoing_(ss, t);
+  }
+  if (t.getRange('N1').getValue() === '') {
+    t.getRange('N1').setValue('Exactly what I\'m practising').setFontWeight('bold').setBackground('#f3f3f3');
+    t.setColumnWidth(14, 320);
+  }
+  return t;
+}
+
+function dotsPicks_(ss) {
+  const t = dotsAreasSheet_(ss), n = t.getLastRow() - 1;
+  if (n < 1) return [];
+  return t.getRange(2, 5, n, 3).getValues()
+    .map(r => ({ area: String(r[0]).trim(), tag: String(r[1]).trim(), pick: String(r[2]).trim() }))
+    .filter(p => p.area && p.tag && p.pick);
+}
+
+function dotsDateKey_(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  return String(v || '').trim();
+}
+
+/** Everything the Setup page shows. */
+function getSetup() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const t = dotsAreasSheet_(ss), tz = ss.getSpreadsheetTimeZone(), n = t.getLastRow() - 1;
+  const areas = n < 1 ? [] : t.getRange(2, 1, n, 3).getValues()
+    .filter(r => String(r[0]).trim())
+    .map(r => ({ name: String(r[0]).trim(), goal: String(r[1] || ''), date: dotsDateKey_(r[2], tz) }));
+  const picks = {};
+  dotsPicks_(ss).forEach(p => {
+    picks[p.area] = picks[p.area] || {};
+    (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
+  });
+  const c = t.getRange('I2:J2').getValues()[0];
+  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(),
+    sheet: { name: ss.getName(), url: ss.getUrl() },
+    today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
+}
+
+/** Cycle dates as yyyy-MM-dd. */
+function saveCycle(start, end) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  t.getRange('I2:J2').setValues([[start || '', end || '']]);
+  try { ss.setNamedRange('CycleStart', t.getRange('I2')); } catch (e) {}
+  return getSetup();
+}
+
+/**
+ * Adds an area (oldName empty) or updates one. Renaming also renames it in your quick picks
+ * and in the dot log, so its history and stats stay together.
+ */
+function saveArea(oldName, name, goal, date) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  const lock = LockService.getDocumentLock(); lock.waitLock(10000);
+  try {
+    name = String(name || '').trim();
+    if (!name) throw new Error('Give the area a name.');
+    const n = Math.max(t.getLastRow() - 1, 0);
+    const names = n ? t.getRange(2, 1, n, 1).getValues().map(r => String(r[0]).trim()) : [];
+    if (name !== oldName && names.indexOf(name) >= 0) throw new Error(name + ' is already an area.');
+    let i = oldName ? names.indexOf(oldName) : -1;
+    if (i < 0) { i = names.indexOf(''); if (i < 0) i = names.length; }
+    t.getRange(i + 2, 1, 1, 3).setValues([[name, goal || '', date || '']]);
+    if (oldName && oldName !== name) {
+      dotsReplaceIn_(t.getRange('E2:E'), oldName, name);
+      const d = ss.getSheetByName('Dots');
+      if (d) dotsReplaceIn_(d.getRange('D2:D'), oldName, name);
+      const p = PropertiesService.getUserProperties();
+      if (p.getProperty('dotsArea') === oldName) p.setProperty('dotsArea', name);
+    }
+  } finally { lock.releaseLock(); }
+  dotsAfterSetup_(ss);
+  return getSetup();
+}
+
+/** Removes an area and its quick picks. Dots already logged under it are kept. */
+function deleteArea(name) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  dotsDeleteRows_(t, 1, 3, r => String(r[0]).trim() === name);
+  dotsDeleteRows_(t, 5, 3, r => String(r[0]).trim() === name);
+  dotsAfterSetup_(ss);
+  return getSetup();
+}
+
+function addPick(area, tag, pick) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  pick = String(pick || '').trim().slice(0, DOTS.chipMax);
+  if (!pick) return getSetup();
+  const have = dotsPicks_(ss).filter(p => p.area === area && p.tag === tag);
+  if (have.some(p => p.pick.toLowerCase() === pick.toLowerCase())) return getSetup();
+  if (have.length >= DOTS.chips) throw new Error('Up to ' + DOTS.chips + ' quick picks per tag. Remove one first.');
+  const col = t.getRange('E2:E' + Math.max(t.getLastRow(), 2)).getValues();
+  let r = col.findIndex(x => !String(x[0]).trim());
+  r = r < 0 ? col.length + 2 : r + 2;
+  t.getRange(r, 5, 1, 3).setValues([[area, tag, pick]]);
+  return getSetup();
+}
+
+function deletePick(area, tag, pick) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  dotsDeleteRows_(t, 5, 3, r => String(r[0]).trim() === area && String(r[1]).trim() === tag && String(r[2]).trim() === pick);
+  return getSetup();
+}
+
+/**
+ * Adds a tag (oldKey empty) or changes one: name, letters and colour.
+ * Renaming also renames it in your quick picks and in the dot log.
+ */
+function saveTag(oldKey, key, short, color, side) {
+  const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Dot settings');
+  key = String(key || '').trim();
+  if (!key) throw new Error('Give the tag a name.');
+  const vals = s.getRange('B5:B16').getValues().map(r => String(r[0]).trim());
+  if (key !== oldKey && vals.indexOf(key) >= 0) throw new Error(key + ' is already a tag.');
+  let i = oldKey ? vals.indexOf(oldKey) : -1;
+  if (i < 0) i = vals.indexOf('');
+  if (i < 0) throw new Error('You have 12 tags already. Remove one first.');
+  s.getRange(5 + i, 2, 1, 2).setValues([[key, String(short || '').trim() || key.slice(0, 2)]]);
+  s.getRange(5 + i, 4).setValue('').setBackground(color || '#878787');
+  if (side || !oldKey) s.getRange(5 + i, 5).setValue(side === 'Toward' ? 'Toward' : 'Away');
+  if (oldKey && oldKey !== key) {
+    dotsReplaceIn_(dotsAreasSheet_(ss).getRange('F2:F'), oldKey, key);
+    const d = ss.getSheetByName('Dots');
+    if (d) dotsReplaceIn_(d.getRange('F2:F'), oldKey, key);
+  }
+  dotsAfterSetup_(ss);
+  return getSetup();
+}
+
+/** Removes a tag button and its quick picks. Dots already logged with it are kept. */
+function deleteTag(key) {
+  const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Dot settings');
+  const r = s.getRange('B5:E16'), v = r.getValues(), bg = r.getBackgrounds();
+  const keep = v.map((row, i) => ({ row, bg: bg[i] })).filter(x => String(x.row[0]).trim() && String(x.row[0]).trim() !== key);
+  r.clearContent().setBackground(null);
+  if (keep.length) {
+    s.getRange(5, 2, keep.length, 4).setValues(keep.map(x => x.row));
+    s.getRange(5, 2, keep.length, 4).setBackgrounds(keep.map(x => x.bg));
+  }
+  dotsDeleteRows_(dotsAreasSheet_(ss), 5, 3, row => String(row[1]).trim() === key);
+  dotsAfterSetup_(ss);
+  return getSetup();
+}
+
+// Keeps one block of the Areas tab packed after a delete (other blocks on the tab aren't touched).
+function dotsDeleteRows_(t, col, width, drop) {
+  const n = t.getLastRow() - 1;
+  if (n < 1) return;
+  const r = t.getRange(2, col, n, width), v = r.getValues();
+  const keep = v.filter(row => row.some(String) && !drop(row));
+  r.clearContent();
+  if (keep.length) t.getRange(2, col, keep.length, width).setValues(keep);
+}
+
+function dotsReplaceIn_(range, from, to) {
+  const v = range.getValues();
+  let hit = false;
+  v.forEach(r => { if (String(r[0]).trim() === from) { r[0] = to; hit = true; } });
+  if (hit) range.setValues(v);
+}
+
+function dotsAfterSetup_(ss) {
+  PropertiesService.getDocumentProperties().deleteProperty('dotsTagRules');
+  dotsTagRules_(ss, dotsConfig_(ss));
+  if (typeof boardSync_ === 'function') { try { boardSync_(ss); } catch (e) {} }
+}
+
+// ---------- what I'm doing (saved per area, Areas tab L:M) ----------
+
+/** Starts the list with what you've typed in the last 30 days, so the dropdown isn't empty. */
+function dotsSeedDoing_(ss, t) {
+  const sh = ss.getSheetByName('Dots');
+  if (!sh || sh.getLastRow() < 2) return;
+  const since = Date.now() - 30 * 86400000, seen = {}, rows = [];
+  const n = Math.min(sh.getLastRow() - 1, 3000);
+  sh.getRange(sh.getLastRow() - n + 1, 1, n, 5).getValues().reverse().forEach(r => {
+    if (!(r[0] instanceof Date) || r[0].getTime() < since) return;
+    const area = String(r[3] || '').trim(), act = String(r[4] || '').trim();
+    const k = area + '|' + act.toLowerCase();
+    if (!area || !act || seen[k]) return;
+    seen[k] = 1; rows.push([area, act]);
+  });
+  if (rows.length) t.getRange(2, 12, Math.min(rows.length, 60), 2).setValues(rows.slice(0, 60));
+}
+
+/** { area: [task, …] } newest first. */
+function dotsDoing_(ss) {
+  const t = dotsAreasSheet_(ss), n = t.getLastRow() - 1, out = {};
+  if (n < 1) return out;
+  t.getRange(2, 12, n, 2).getValues().forEach(r => {
+    const a = String(r[0]).trim(), x = String(r[1]).trim();
+    if (a && x) (out[a] = out[a] || []).push(x);
+  });
+  return out;
+}
+
+/** Saves a task to an area's list (moves it to the top if it's already there). */
+function addDoing(area, text) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  text = String(text || '').trim().slice(0, 60);
+  if (!area || !text) return dotsDoing_(ss);
+  const n = Math.max(t.getLastRow() - 1, 0);
+  const all = (n ? t.getRange(2, 12, n, 3).getValues() : []).filter(r => String(r[0]).trim() && String(r[1]).trim());
+  const same = r => String(r[0]).trim() === area && String(r[1]).trim().toLowerCase() === text.toLowerCase();
+  const old = all.find(same);
+  const rows = all.filter(r => !same(r));
+  rows.unshift([area, text, old ? old[2] : '']);
+  if (n) t.getRange(2, 12, n, 3).clearContent();
+  t.getRange(2, 12, rows.length, 3).setValues(rows);
+  PropertiesService.getUserProperties().setProperty('dotsActivity', text);
+  return dotsDoing_(ss);
+}
+
+function removeDoing(area, text) {
+  const ss = SpreadsheetApp.getActive();
+  dotsDeleteRows_(dotsAreasSheet_(ss), 12, 3, r => String(r[0]).trim() === area && String(r[1]).trim() === text);
+  return dotsDoing_(ss);
+}
+
+// ---------- fix a dot ----------
+
+function dotsRowCheck_(sh, row) {
+  row = Number(row);
+  if (!(row >= 2 && row <= sh.getLastRow()) || !(sh.getRange(row, 1).getValue() instanceof Date)) throw new Error('That dot is no longer there. Reload the page.');
+  return row;
+}
+
+/** Changes a dot's tag and note. */
+function editDot(row, tag, note) {
+  const ss = SpreadsheetApp.getActive(), sh = dotsEnsure_(ss);
+  row = dotsRowCheck_(sh, row);
+  sh.getRange(row, 6, 1, 2).setValues([[tag || '', String(note || '').trim()]]);
+  dotsBoard_(ss);
+  return { today: dotsToday_(ss) };
+}
+
+/** Deletes any dot. The next dot's gap is recounted from the one before it. */
+function deleteDot(row) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActive(), sh = dotsEnsure_(ss);
+    row = dotsRowCheck_(sh, row);
+    const W = DOTS.head.length, last = sh.getLastRow();
+    const me = sh.getRange(row, 1, 1, W).getValues()[0];
+    if (row < last && row > 2) {
+      const prev = sh.getRange(row - 1, 1, 1, W).getValues()[0], next = sh.getRange(row + 1, 1, 1, W).getValues()[0];
+      const same = r => r[0] instanceof Date && String(r[1]) === String(next[1]) && String(r[8]) === String(next[8]);
+      if (next[0] instanceof Date && typeof next[7] === 'number' && same(me)) {
+        const g = same(prev) ? Math.max(0, Math.round((next[0] - prev[0]) / 60000)) : next[7] + (typeof me[7] === 'number' ? me[7] : 0);
+        sh.getRange(row + 1, 8).setValue(g);
+      }
+    }
+    sh.deleteRow(row);
+    dotsBoard_(ss);
+    return { today: dotsToday_(ss) };
+  } finally { lock.releaseLock(); }
+}
+
+// ---------- quick-pick time ----------
+
+function dotsChipSecs_() {
+  const raw = PropertiesService.getUserProperties().getProperty('dotsChipSecs');
+  const v = Number(raw);
+  if (raw === null || raw === '' || isNaN(v)) return 8;
+  return v < 0 ? 0 : v;
+}
+
+/** How long the quick picks stay up after a tap, in seconds. 0 means until your next tap. */
+function saveChipSecs(n) {
+  n = Math.max(0, Math.min(120, Math.round(Number(n) || 0)));
+  PropertiesService.getUserProperties().setProperty('dotsChipSecs', String(n === 0 ? -1 : n));
+  return n;
+}
+
+/** { area: { task: description } } for tasks that have one. */
+function dotsDoingNotes_(ss) {
+  const t = dotsAreasSheet_(ss), n = t.getLastRow() - 1, out = {};
+  if (n < 1) return out;
+  t.getRange(2, 12, n, 3).getValues().forEach(r => {
+    const a = String(r[0]).trim(), x = String(r[1]).trim(), d = String(r[2]).trim();
+    if (a && x && d) (out[a] = out[a] || {})[x] = d;
+  });
+  return out;
+}
+
+/** Saves exactly what you're practising in a task (adds the task if it isn't saved yet). */
+function setDoingNote(area, task, text) {
+  const ss = SpreadsheetApp.getActive(), t = dotsAreasSheet_(ss);
+  task = String(task || '').trim();
+  if (!area || !task) return dotsDoingNotes_(ss);
+  const n = Math.max(t.getLastRow() - 1, 0);
+  const v = n ? t.getRange(2, 12, n, 2).getValues() : [];
+  let i = v.findIndex(r => String(r[0]).trim() === area && String(r[1]).trim() === task);
+  if (i < 0) { addDoing(area, task); i = 0; }
+  t.getRange(i + 2, 14).setValue(String(text || '').trim());
+  return dotsDoingNotes_(ss);
+}
+
+// ---------- after a session ----------
+
+/** Answers to "did I execute it?" and "did presence hold?" on the Sessions row just written. */
+function saveCheckin(row, executed, presence, note) {
+  const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Sessions');
+  if (sh.getRange('I1').getValue() === '') {
+    sh.getRange('I1:K1').setValues([['Executed', 'Presence', 'Notes']]).setFontWeight('bold').setBackground('#f3f3f3');
+    sh.setColumnWidth(9, 80); sh.setColumnWidth(10, 80); sh.setColumnWidth(11, 320);
+  }
+  row = Number(row);
+  if (!(row >= 2 && row <= sh.getLastRow())) throw new Error('That session is no longer there.');
+  sh.getRange(row, 9, 1, 3).setValues([[executed || '', presence || '', String(note || '').trim()]]);
+  return true;
+}
+
+// ---------- tag order ----------
+
+/** Moves a tag one place left (-1) or right (+1) on the button grid. */
+function moveTag(key, dir) {
+  const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Dot settings');
+  const r = s.getRange('B5:E16'), v = r.getValues(), bg = r.getBackgrounds();
+  const sideOf = x => /^toward/i.test(String(x[3]).trim()) ? 'T' : 'A';
+  const me = v.find(x => String(x[0]).trim() === key);
+  const idx = v.map((x, i) => String(x[0]).trim() && me && sideOf(x) === sideOf(me) ? i : -1).filter(i => i >= 0);
+  const at = idx.findIndex(i => String(v[i][0]).trim() === key), to = at + (dir < 0 ? -1 : 1);
+  if (at < 0 || to < 0 || to >= idx.length) return getSetup();
+  const a = idx[at], b = idx[to];
+  [v[a], v[b]] = [v[b], v[a]]; [bg[a], bg[b]] = [bg[b], bg[a]];
+  r.setValues(v); r.setBackgrounds(bg);
+  dotsAfterSetup_(ss);
+  return getSetup();
+}
+
+// ---------- Away / Toward ----------
+
+/**
+ * Once: marks existing tags as Away and adds four starter Toward tags (rename them in Setup).
+ * Returns true if it changed anything.
+ */
+function dotsSeedToward_(ss, cfg) {
+  const dp = PropertiesService.getDocumentProperties();
+  if (dp.getProperty('dotsTowardSeeded')) return false;
+  dp.setProperty('dotsTowardSeeded', '1');
+  const s = ss.getSheetByName('Dot settings');
+  if (!s) return false;
+  s.getRange('E4').setValue('Side').setFontWeight('bold').setBackground('#f3f3f3');
+  s.setColumnWidth(5, 70);
+  const v = s.getRange('B5:E16').getValues();
+  if (v.some(r => /^toward/i.test(String(r[3]).trim()))) return false;
+  v.forEach((r, i) => { if (String(r[0]).trim()) s.getRange(5 + i, 5).setValue('Away'); });
+  const starters = [['Present', 'Pr', '#8FD9B6'], ['In body', 'Bo', '#8CCFDB'], ['Felt goal', 'Fg', '#9DBBEF'], ['Returned', 'Rt', '#C2E09A']];
+  let k = 0;
+  v.forEach((r, i) => {
+    if (k >= starters.length || String(r[0]).trim()) return;
+    const t = starters[k++];
+    s.getRange(5 + i, 2, 1, 2).setValues([[t[0], t[1]]]);
+    s.getRange(5 + i, 4).setBackground(t[2]);
+    s.getRange(5 + i, 5).setValue('Toward');
+  });
+  return true;
+}
+
+/** Details for right now, when no task is picked (a task keeps its own details). */
+function setDetail(text) {
+  PropertiesService.getUserProperties().setProperty('dotsDetail', String(text || '').trim().slice(0, 140));
+  return true;
+}
+
+/** Remembers the area and task you picked, so reopening the page shows them. */
+function rememberPick(area, task) {
+  const p = PropertiesService.getUserProperties();
+  if (area != null) p.setProperty('dotsArea', String(area));
+  if (task != null) p.setProperty('dotsActivity', String(task));
+  return true;
+}
+
+// ---------- app API (for the installed app) ----------
+// Run setupApiKey() once from the editor. It makes a private key and shows it in the log.
+// Then deploy a NEW web app deployment: Execute as Me, Who has access: Anyone.
+// The app sends {k, fn, args} to that URL; only the functions below can be called, and only with the key.
+
+const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
+  'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
+  'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance'];
+
+function setupApiKey() {
+  const p = PropertiesService.getScriptProperties();
+  let key = p.getProperty('DOTS_KEY');
+  if (!key) {
+    key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    p.setProperty('DOTS_KEY', key);
+  }
+  Logger.log('Your Dots key (keep it private): ' + key);
+  return key;
+}
+
+/** Makes a new key. Every device will need to connect again with the new one. */
+function resetApiKey() {
+  PropertiesService.getScriptProperties().deleteProperty('DOTS_KEY');
+  return setupApiKey();
+}
+
+function dotsPing() { return { ok: true, sheet: SpreadsheetApp.getActive().getName() }; }
+
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const key = PropertiesService.getScriptProperties().getProperty('DOTS_KEY');
+    if (!key || req.k !== key) throw new Error('This device is not connected. Check the key.');
+    if (DOTS_API.indexOf(req.fn) < 0) throw new Error('Unknown action: ' + req.fn);
+    out = { result: globalThis[req.fn].apply(null, req.args || []) };
+  } catch (err) {
+    out = { error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- balance ----------
+
+/** Check-in answers (Yes / Partial / No) for sessions in this cycle, oldest first. */
+function getBalance() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const tz = ss.getSpreadsheetTimeZone(), sh = ss.getSheetByName('Sessions');
+  const c = dotsAreasSheet_(ss).getRange('I2:J2').getValues()[0];
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const start = dotsDateKey_(c[0], tz) || Utilities.formatDate(new Date(Date.now() - 83 * 86400000), tz, 'yyyy-MM-dd');
+  const out = [];
+  if (sh.getLastRow() > 1 && sh.getLastColumn() >= 9) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(r => {
+      const d = dotsDateKey_(r[0], tz), ex = String(r[8] || '').trim();
+      if (!d || d < start || !/^(Yes|Partial|No)$/.test(ex)) return;
+      out.push({ date: d, area: String(r[4] || ''), task: String(r[5] || '').split(' — ')[0], ex, mins: Number(r[3]) || 0 });
+    });
+  }
+  return { start, today, sessions: out };
+}
