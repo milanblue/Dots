@@ -70,6 +70,7 @@ function dotsInit() {
     chipSecs: dotsChipSecs_(),
     detail: p.getProperty('dotsDetail') || '',
     garden: getGarden(),
+    day: dotsDay_(ss),
   };
 }
 
@@ -776,7 +777,7 @@ function getSetup() {
     (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
   });
   const c = t.getRange('I2:J2').getValues()[0];
-  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(),
+  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(),
     sheet: { name: ss.getName(), url: ss.getUrl() },
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
 }
@@ -1124,7 +1125,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1185,7 +1186,26 @@ function getBalance() {
 // 3 hours of clean watering in a week = one full week of growth. Two full weeks grow the plant one stage:
 // seed → sprout → seedling → leafy → budding → bloom → full bloom (6 stages over a 12-week cycle).
 
-const GARDEN = { weedCost: 10, fullWeek: 180, weeksPerStage: 2, names: ['seed', 'sprout', 'seedling', 'leafy', 'budding', 'bloom', 'full bloom'] };
+const GARDEN = { weedCost: 10, rootStep: 2, spreadFrom: 3, spreadExtra: 5, fullBloom: 85, lush: 95,
+  fullWeek: 180, weeksPerStage: 2, names: ['seed', 'sprout', 'seedling', 'leafy', 'budding', 'bloom', 'full bloom'] };
+
+/**
+ * How many drops one day's weeds drink, in the order they came.
+ * Each weed drinks 10. The same weed again that day drinks 2 more than last time (deep roots: 10, 12, 14…).
+ * From the 3rd different kind of weed in a day, each new kind drinks 5 extra (spreading).
+ */
+function dotsDrink_(tags) {
+  const count = {}, kinds = [];
+  let total = 0;
+  tags.forEach(t => {
+    t = t || '(no name)';
+    count[t] = (count[t] || 0) + 1;
+    let d = GARDEN.weedCost + GARDEN.rootStep * (count[t] - 1);
+    if (count[t] === 1) { kinds.push(t); if (kinds.length >= GARDEN.spreadFrom) d += GARDEN.spreadExtra; }
+    total += d;
+  });
+  return total;
+}
 
 function getGarden() {
   const ss = SpreadsheetApp.getActive();
@@ -1198,7 +1218,7 @@ function getGarden() {
   const weeks = end ? Math.max(1, Math.ceil((dayN(end) + 1) / 7)) : 12;
   const nowWeek = Math.max(0, Math.min(weeks - 1, Math.floor(dayN(today) / 7)));
   const areas = dotsAreas_(ss), A = {};
-  areas.forEach(a => { A[a] = { name: a, water: Array(nowWeek + 1).fill(0), weeds: Array(nowWeek + 1).fill(0), todayWeeds: [], weekTags: Array.from({ length: nowWeek + 1 }, () => ({})), last7: {}, prev7: {}, lastSeen: {} }; });
+  areas.forEach(a => { A[a] = { name: a, water: Array(nowWeek + 1).fill(0), weeds: Array(nowWeek + 1).fill(0), todayWeeds: [], dayTags: {}, weekTags: Array.from({ length: nowWeek + 1 }, () => ({})), last7: {}, prev7: {}, lastSeen: {} }; });
   const todayN = dayN(today);
   const sess = ss.getSheetByName('Sessions');
   if (sess && sess.getLastRow() > 1) {
@@ -1216,6 +1236,7 @@ function getGarden() {
       if (!a || w < 0 || w > nowWeek) return;
       a.weeds[w]++;
       const tag = String(r[5] || '');
+      (a.dayTags[d] = a.dayTags[d] || []).push(tag);
       if (d === today) a.todayWeeds.push(tag);
       if (!tag) return;
       a.weekTags[w][tag] = (a.weekTags[w][tag] || 0) + 1;
@@ -1231,10 +1252,12 @@ function getGarden() {
   if (live && A[liveArea]) A[liveArea].water[nowWeek] += live;
   const out = areas.map(a => {
     const x = A[a];
-    const g = x.water.map((m, i) => Math.max(0, Math.min(1, (m - GARDEN.weedCost * x.weeds[i]) / GARDEN.fullWeek)));
+    const drink = x.water.map(() => 0);
+    Object.keys(x.dayTags).forEach(d => { const w = Math.floor(dayN(d) / 7); if (w >= 0 && w <= nowWeek) drink[w] += dotsDrink_(x.dayTags[d]); });
+    const g = x.water.map((m, i) => Math.max(0, Math.min(1, (m - drink[i]) / GARDEN.fullWeek)));
     const total = g.reduce((p, q) => p + q, 0);
     const stage = Math.min(6, Math.floor(total / GARDEN.weeksPerStage));
-    return { name: a, water: x.water, weeds: x.weeds, growth: g, total: Math.round(total * 100) / 100, stage,
+    return { name: a, water: x.water, weeds: x.weeds, drink, growth: g, total: Math.round(total * 100) / 100, stage,
       stageName: GARDEN.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % GARDEN.weeksPerStage) / GARDEN.weeksPerStage) * 100) / 100,
       todayWeeds: x.todayWeeds, weekTags: x.weekTags,
       weedTags: Object.keys(Object.assign({}, x.last7, x.prev7)).map(t => {
@@ -1271,3 +1294,51 @@ function dotsWeedState_(now, prev) {
   if (now < prev) return 'wilting';
   return 'steady';
 }
+
+// ---------- today ----------
+// Today's growth = (minutes watered today − 10 min per weed today) ÷ the daily goal. One goal for the whole day.
+
+function dotsDailyGoal_() {
+  const v = Number(PropertiesService.getUserProperties().getProperty('dotsDailyGoal'));
+  return v > 0 ? v : 120;
+}
+
+function saveDailyGoal(mins) {
+  mins = Math.max(15, Math.min(720, Math.round(Number(mins) || 120)));
+  PropertiesService.getUserProperties().setProperty('dotsDailyGoal', String(mins));
+  return mins;
+}
+
+/** Minutes watered in finished sessions today (a running session is added on the page), and the goal. */
+function dotsDay_(ss) {
+  const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), goal = dotsDailyGoal_();
+  const since = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), tz, 'yyyy-MM-dd');
+  const water = {}, tags = {};
+  const sh = ss.getSheetByName('Sessions');
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(sh.getLastRow() - 1, 600);
+    sh.getRange(sh.getLastRow() - n + 1, 1, n, 4).getValues().forEach(r => { const d = dotsDateKey_(r[0], tz); if (d >= since) water[d] = (water[d] || 0) + (Number(r[3]) || 0); });
+  }
+  const dt = ss.getSheetByName('Dots');
+  if (dt && dt.getLastRow() > 1) {
+    const n = Math.min(dt.getLastRow() - 1, 4000);
+    dt.getRange(dt.getLastRow() - n + 1, 1, n, 6).getValues().forEach(r => {
+      if (!(r[0] instanceof Date)) return;
+      const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+      if (d >= since) (tags[d] = tags[d] || []).push(String(r[5] || ''));
+    });
+  }
+  const pct = d => Math.max(0, Math.round(((water[d] || 0) - dotsDrink_(tags[d] || [])) / goal * 100));
+  // Bloom streak: days in a row at full bloom or better, counting today only once it gets there.
+  let streak = 0;
+  for (let i = 0; i < 40; i++) {
+    const d = Utilities.formatDate(new Date(Date.now() - i * 86400000), tz, 'yyyy-MM-dd');
+    if (pct(d) >= GARDEN.fullBloom) streak++;
+    else if (i > 0) break;
+  }
+  const days = [];
+  for (let i = 13; i >= 1; i--) { const d = Utilities.formatDate(new Date(Date.now() - i * 86400000), tz, 'yyyy-MM-dd'); days.push({ date: d, pct: pct(d) }); }
+  return { water: water[today] || 0, goal, streak, days, rule: GARDEN };
+}
+
+function getDay() { return dotsDay_(SpreadsheetApp.getActive()); }

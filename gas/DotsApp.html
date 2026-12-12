@@ -240,6 +240,14 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.today{border-radius:16px;background:var(--card);border:.5px solid var(--line);padding:12px 13px;margin-top:12px}
+.today .hd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.5px solid var(--line);padding-bottom:6px}
+.today .hd span{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}.today .hd b{font-size:13px;font-weight:600}
+.today .br{display:flex;justify-content:space-between;font-size:12px;margin-top:8px}.today .br em{font-style:normal;color:var(--sub)}
+.today .bar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}.today .bar i{display:block;height:100%;border-radius:3px}
+.today .ft{font-size:11px;color:var(--sub);margin-top:9px;line-height:1.4}
+.ghost *{fill:none!important;stroke:var(--mut)!important;stroke-dasharray:2 3;stroke-width:1px!important}
+
 </style>
 <script>
 // Look: auto follows the device; dawn/dusk force light/dark by rewriting the colour-scheme rules in this page's styles.
@@ -276,6 +284,7 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
   </div>
   <div id="strip" class="strip" style="display:none"></div>
 
+  <div id="today" class="today"></div>
   <div class="wlab">Weeds · tap when you notice one</div>
   <div id="grid" class="grid"></div>
   <div class="pair">
@@ -358,7 +367,8 @@ const hint=(m,ms)=>{$('hint').textContent=m||'';if(ms)setTimeout(()=>{if($('hint
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/i,'');
   const s=S.session;paintCtl();if(!s||!s.id){$('timer').textContent='';return}
   const end=s.pausedAt||Date.now(),ms=end-s.start-s.pausedMs,m=Math.floor(ms/60000),h=Math.floor(m/60);
-  $('timer').textContent=(s.pausedAt?'paused ':'')+(h?h+':':'')+String(m%60).padStart(h?2:1,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');paintCtl()}
+  $('timer').textContent=(s.pausedAt?'paused ':'')+(h?h+':':'')+String(m%60).padStart(h?2:1,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');paintCtl();
+  if(!s.pausedAt&&Math.floor(ms/1000)%30===0)drawToday()}
 
 function drawStrip(){const st=$('strip');st.innerHTML='';
   S.today.forEach((d,i)=>{const e=document.createElement('i');e.style.background=color(d.tag);
@@ -426,7 +436,7 @@ function drawGarden(){const a=$('area').value,g=gArea(a),stage=g?g.stage:0,W=240
   let weeds='';weedsFor(g).slice(0,8).forEach((w,i)=>{weeds+=weedPlantSVG(W/2+SPOTS[i]*.95,H-14,weedH(w),color(w.tag),w.state)});
   const ground=`<path d="M0 ${H-14} Q${W*.3} ${H-24} ${W*.55} ${H-15} T${W} ${H-16} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
   const sun=`<circle cx="${W/2}" cy="58" r="40" fill="${CSSV('--sun')}" opacity=".55"/>`;
-  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;
+  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${stage<6?`<g class="ghost" opacity=".35">${plantSVG(6,W/2,H-12,2.05)}</g>`:''}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;drawToday();
   const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')):'';
   document.querySelectorAll('#grid .wd').forEach(b=>{const w=((g&&g.weedTags)||[]).find(x=>x.tag===b.dataset.k),el=b.querySelector('em');
     if(el)el.textContent=w&&w.state!=='gone'?(w.state+' · '+w.now):''})}
@@ -447,6 +457,33 @@ const SPOTS=[-64,58,-40,80,-86,36,-20,100];
 function weedsFor(g){return ((g&&g.weedTags)||[]).filter(w=>w.state!=='gone'&&S.tags.some(t=>t.key===w.tag)).sort((a,b)=>b.now-a.now)}
 function bumpWeed(area,tag){const g=gArea(area);if(!g||!tag)return;g.weedTags=g.weedTags||[];let w=g.weedTags.find(x=>x.tag===tag);
   if(!w){w={tag,now:0,prev:0};g.weedTags.push(w)}w.now++;w.state=weedState(w.now,w.prev)}
+
+// ---------- today: water vs thirsty weeds ----------
+// Each weed drinks 10 drops; the same weed again today drinks 2 more each time (deep roots);
+// from the 3rd different kind in a day, each new kind drinks 5 extra (spreading). 1 focused minute = 1 drop.
+function drinkOf(tags){const R=(S.day&&S.day.rule)||{weedCost:10,rootStep:2,spreadFrom:3,spreadExtra:5};const c={},kinds=[];let total=0;
+  tags.forEach(t=>{t=t||'(no name)';c[t]=(c[t]||0)+1;let d=R.weedCost+R.rootStep*(c[t]-1);if(c[t]===1){kinds.push(t);if(kinds.length>=R.spreadFrom)d+=R.spreadExtra}total+=d});
+  return {total,count:c,kinds:kinds.length}}
+const fmtM=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):''):m+' min'};
+function drawToday(){if(!S.day||!$('today'))return;const R=S.day.rule||{fullBloom:85,lush:95},goal=S.day.goal||120,s=S.session||{};
+  const live=s.id?Math.max(0,((s.pausedAt||Date.now())-s.start-s.pausedMs)/60000):0,water=(S.day.water||0)+live;
+  const tags=S.today.slice().sort((a,b)=>a.ts-b.ts).map(d=>d.tag),D=drinkOf(tags),clean=Math.max(0,water-D.total),pct=Math.round(clean/goal*100);
+  const stage=pct>=R.fullBloom?6:pct>=70?5:pct>=55?4:pct>=35?3:pct>=15?2:pct>0?1:0,W=240,H=118,fx=92,wx=176,maxW=70;
+  let lush='';if(pct>=R.lush){[[-14,48],[14,58],[-8,70]].forEach(([dx,dy])=>{for(let a=0;a<5;a++){const g=a*72*Math.PI/180;lush+=`<circle cx="${(fx+dx+Math.cos(g)*4).toFixed(1)}" cy="${(H-12-dy+Math.sin(g)*4).toFixed(1)}" r="3" fill="${CSSV('--bloom')}" opacity=".85"/>`}lush+=`<circle cx="${fx+dx}" cy="${H-12-dy}" r="2.4" fill="#F4D58D"/>`})}
+  const top=Object.entries(D.count).sort((a,b)=>b[1]-a[1])[0],wh=Math.min(1,D.total/goal)*maxW,tagC=top&&top[0]!=='(no name)'?color(top[0]):CSSV('--mut');
+  let roots='';if(top&&top[1]>1)for(let k=0;k<Math.min(top[1],6);k++)roots+=`<path d="M${wx} ${H-11} q${(k%2?1:-1)*(4+k*2)} ${4+k*2} ${(k%2?1:-1)*(2+k*3)} ${8+k*3}" stroke="${tagC}" stroke-width="1" fill="none" opacity=".55"/>`;
+  let spread='';for(let k=0;k<Math.max(0,D.kinds-2);k++)spread+=weedSVG(wx+22+k*12,H-12,CSSV('--mut'),.7);
+  const svg=`<svg viewBox="0 0 ${W} ${H}" width="100%"><path d="M0 ${H-11} H${W}" stroke="${CSSV('--line')}"/>
+    <g class="ghost">${plantSVG(6,fx,H-12,1.55)}${weedPlantSVG(wx,H-12,maxW,'#000','growing')}</g>
+    ${plantSVG(stage,fx,H-12,1.55)}${lush}${D.total?weedPlantSVG(wx,H-12,Math.max(8,wh),tagC,'growing'):''}${roots}${spread}
+    <text x="${fx}" y="${H-1}" text-anchor="middle" font-size="8" fill="${CSSV('--sub')}">your flower</text><text x="${wx}" y="${H-1}" text-anchor="middle" font-size="8" fill="${CSSV('--sub')}">weeds</text></svg>`;
+  const need=Math.max(0,Math.ceil(R.fullBloom/100*goal-clean)),st=S.day.streak||0;
+  const msg=pct>=R.lush?`Lush bloom today.`:pct>=R.fullBloom?`Full bloom today.`:`${need} more clean minutes to full bloom.`;
+  const why=[];if(top&&top[1]>1&&top[0]!=='(no name)')why.push(`${esc(top[0])} ×${top[1]} has deep roots`);if(D.kinds>2)why.push(`${D.kinds} kinds are spreading`);
+  $('today').innerHTML=`<div class="hd"><span>Today's growth</span><b>${pct}%</b></div>${svg}
+    <div class="br"><span>💧 Flower watered</span><span>${fmtM(water)} <em>of ${fmtM(goal)}</em></span></div><div class="bar"><i style="width:${Math.min(100,water/goal*100)}%;background:var(--acc)"></i></div>
+    <div class="br"><span>Weeds drank</span><span>${fmtM(D.total)} <em>· ${tags.length} weed${tags.length===1?'':'s'}</em></span></div><div class="bar"><i style="width:${Math.min(100,D.total/goal*100)}%;background:#C9A46B"></i></div>
+    <div class="ft">${msg}${why.length?' '+why.join(', ')+'.':''}${st?` Bloom streak: ${st} day${st===1?'':'s'}.`:''}</div>`}
 
 // ---------- what I'm doing ----------
 function setAct(v){$('act').value=v||'';$('actBtn').textContent=v||'None';$('actBtn').classList.toggle('empty',!v);drawActNote()}
@@ -629,7 +666,10 @@ function drawSetup(){
       <div class="sw">${SW.concat(SW.indexOf(t.color.toUpperCase())<0?[t.color]:[]).map(c=>`<span data-c="${c}" style="background:${pastel(c)}" class="${c.toLowerCase()===t.color.toLowerCase()?'on':''}"></span>`).join('')}<label class="cw" title="Any colour"><input type="color" id="tC" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#888888'}"></label></div>
       ${t.key?`<div class="rowb"><button class="btn ghost" id="tL">↑ Move up</button><span style="flex:1"></span><button class="btn ghost" id="tR">Move down ↓</button></div>`:''}
       <div class="rowb">${t.key?`<button class="danger" id="tDel" style="margin:0">${armed==='t:'+t.key?'Tap again to delete':'Delete tag'}</button>`:''}<span style="flex:1"></span><button class="btn ghost" id="tCancel">Cancel</button><button class="btn" id="tSave">Save</button></div></div>`}
-  const cs=S.chipSecs==null?8:S.chipSecs;
+  const cs=S.chipSecs==null?8:S.chipSecs,dg=U.dailyGoal||120;
+  h+=`<div class="sec2">Today's goal</div><div class="acard" style="cursor:default"><div style="font-size:13px;margin-bottom:8px">Focused time to water each day</div>
+    <div class="step"><button id="dgDn">−</button><span id="dgV">${fmtM(dg)}</span><button id="dgUp">+</button></div>
+    <div class="muted" style="margin-top:8px">Clean water (watered minus what weeds drank) at 85% of this is a full bloom; 95% is a lush bloom.</div></div>`;
   h+=`<div class="sec2">Timing</div><div class="acard" style="cursor:default"><div style="font-size:13px;margin-bottom:8px">After you tap a tag, quick picks stay up for</div>
     <div class="step"><button id="csDn">−</button><span id="csV">${cs?cs+' seconds':'until next tap'}</span><button id="csUp">+</button></div>
     <div class="muted" style="margin-top:8px">Long enough to feel it and tap, short enough that you don't start thinking about it.</div></div>`;
@@ -660,6 +700,9 @@ function wireSetup(){document.querySelectorAll('.lookopt').forEach(b=>b.onclick=
   const stepTo=d=>{const cur=S.chipSecs==null?8:S.chipSecs;let i=STEPS.indexOf(cur);if(i<0)i=4;i=Math.max(0,Math.min(STEPS.length-1,i+d));S.chipSecs=STEPS[i];
     $('csV').textContent=S.chipSecs?S.chipSecs+' seconds':'until next tap';clearTimeout(stepTo.t);stepTo.t=setTimeout(()=>run('saveChipSecs',S.chipSecs),600)};
   $('csDn').onclick=()=>stepTo(-1);$('csUp').onclick=()=>stepTo(1);
+  const dgTo=d=>{U.dailyGoal=Math.max(15,Math.min(480,(U.dailyGoal||120)+d*15));$('dgV').textContent=fmtM(U.dailyGoal);if(S.day)S.day.goal=U.dailyGoal;
+    clearTimeout(dgTo.t);dgTo.t=setTimeout(()=>run('saveDailyGoal',U.dailyGoal).catch(e=>hint2(e.message)),600)};
+  $('dgDn').onclick=()=>dgTo(-1);$('dgUp').onclick=()=>dgTo(1);
   document.querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{editT=b.dataset.k;newSide=b.dataset.side||'Away';armed='';drawSetup();setTimeout(()=>$('tN').focus(),0)});
   if($('tagEd')){let col=$('tagEd').dataset.c,side=$('tagEd').dataset.side;
     document.querySelectorAll('#tSide span').forEach(x=>x.onclick=()=>{side=x.dataset.s;document.querySelectorAll('#tSide span').forEach(y=>y.classList.toggle('on',y===x))});
@@ -735,7 +778,7 @@ $('startBtn').onclick=()=>{S.session=Object.assign({},S.session,{id:S.session.id
 $('pauseBtn').onclick=()=>{if(S.session.id&&!S.session.pausedAt){S.session=Object.assign({},S.session,{pausedAt:Date.now()});tick()}run('sessionPause').then(s=>{S.session=s;tick()})};
 $('stopBtn').onclick=()=>{const had=!!(S.session&&S.session.id),area=$('area').value,task=$('act').value.trim(),det=detailNow(),act=task&&det?task+' — '+det:(task||det);S.detail='';
   endT=Date.now()+1500;S.session={};setAct('');tick();
-  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins;delete s.loggedRow;delete s.mins;S.session=s;tick();if(had&&row)checkin(row,area,task,mins);run('getGarden').then(g=>{S.garden=g;drawGarden()}).catch(()=>{})})};
+  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins;delete s.loggedRow;delete s.mins;S.session=s;tick();if(had&&row)checkin(row,area,task,mins);run('getGarden').then(g=>{S.garden=g;drawGarden()}).catch(()=>{});run('getDay').then(d=>{S.day=d;drawToday()}).catch(()=>{})})};
 function checkin(row,area,act,mins){const A={ex:'',pr:'',note:''};
   const draw=()=>{$('chkBody').innerHTML=`<div class="t2">Session done<button class="link" id="ckSkip">Skip</button></div>
     <div class="muted">${esc(area)}${act?' · '+esc(act):''} · ${mins} min</div>
@@ -804,7 +847,7 @@ function printRev(){const go=L=>{const day=new Date().toLocaleDateString([], {we
   if(RV.view==='hist'&&RV.hist)go(RV.hist.filter(m=>m.date===RV.hist[0].date));else go(RV.list)}
 
 function applyInit(i){try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
-  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;S.garden=i.garden||S.garden;
+  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;S.garden=i.garden||S.garden;S.day=i.day||S.day;
   // dots still waiting to be sent stay on the strip
   Qget().forEach(x=>S.today.push({queued:x.id,ts:x.ts,time:new Date(x.ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:x.area,activity:x.activity,tag:x.tag,note:x.note,gap:0}));
   last=S.today[S.today.length-1]||null;setAct(i.activity||'');buildGrid();drawStrip();tick()}
