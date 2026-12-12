@@ -240,6 +240,13 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.boostb{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;background:color-mix(in srgb,var(--accTx) 14%,transparent);color:var(--accTx);font-size:11.5px;font-weight:600;margin-top:9px}
+.wd .rv{font-style:normal;color:var(--accTx);margin-left:4px;font-size:11px}
+.rvbars{display:flex;gap:16px;align-items:flex-end;height:96px;margin-top:10px;padding:0 20px}.rvbars>div{flex:1;text-align:center}.rvbars i{display:block;border-radius:8px}
+.rvbars span{display:block;font-size:10px;color:var(--sub);margin-top:4px}.rvbars b{display:block;font-family:var(--serif);font-size:17px;font-weight:400}
+.wrow{margin-top:9px}.wrow .t{display:flex;justify-content:space-between;font-size:12.5px}.wrow .t em{font-style:normal;color:var(--sub)}.wrow i{display:block;height:5px;border-radius:3px;margin-top:3px}
+.nightdots{display:flex;gap:8px;margin-top:10px}.nightdots span{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+
 .today{border-radius:16px;background:var(--card);border:.5px solid var(--line);padding:12px 13px;margin-top:12px}
 .today .hd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.5px solid var(--line);padding-bottom:6px}
 .today .hd span{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}.today .hd b{font-size:13px;font-weight:600}
@@ -322,7 +329,7 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 
 <div id="statsView" class="hide">
   <div class="nav3"><button class="link" id="stBack">‹ Dots</button><span>Grow</span><button class="link" id="stTonight">Tonight ›</button></div>
-  <div class="seg" id="gview" style="width:220px"><span data-g="garden" class="on">Garden</span><span data-g="detail">Details</span></div>
+  <div class="seg" id="gview" style="width:270px"><span data-g="garden" class="on">Garden</span><span data-g="rev">Revision</span><span data-g="detail">Details</span></div>
   <div id="growBody"></div>
   <div id="detailWrap" style="display:none">
   <div class="seg" id="mode" style="width:220px"><span data-m="dots" class="on">Dots</span><span data-m="bal">Balance</span></div>
@@ -436,10 +443,12 @@ function drawGarden(){const a=$('area').value,g=gArea(a),stage=g?g.stage:0,W=240
   let weeds='';weedsFor(g).slice(0,8).forEach((w,i)=>{weeds+=weedPlantSVG(W/2+SPOTS[i]*.95,H-14,weedH(w),color(w.tag),w.state)});
   const ground=`<path d="M0 ${H-14} Q${W*.3} ${H-24} ${W*.55} ${H-15} T${W} ${H-16} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
   const sun=`<circle cx="${W/2}" cy="58" r="40" fill="${CSSV('--sun')}" opacity=".55"/>`;
-  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${stage<6?`<g class="ghost" opacity=".35">${plantSVG(6,W/2,H-12,2.05)}</g>`:''}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;drawToday();
-  const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')):'';
+  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${(S.boost&&S.boost.yesterday)?`<circle cx="${W/2}" cy="64" r="56" fill="${CSSV('--accTx')}" opacity=".12"/>`+[[W/2-42,44,9],[W/2+40,36,7],[W/2+30,86,8],[W/2-36,94,6]].map(([x,y,z])=>`<text x="${x}" y="${y}" font-size="${z}" fill="${CSSV('--accTx')}" opacity=".75">✦</text>`).join(''):''}${stage<6?`<g class="ghost" opacity=".35">${plantSVG(6,W/2,H-12,2.05)}</g>`:''}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;drawToday();
+  const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')+((S.boost&&S.boost.yesterday)?' · boosted':'')):'';
   document.querySelectorAll('#grid .wd').forEach(b=>{const w=((g&&g.weedTags)||[]).find(x=>x.tag===b.dataset.k),el=b.querySelector('em');
-    if(el)el.textContent=w&&w.state!=='gone'?(w.state+' · '+w.now):''})}
+    if(el)el.textContent=w&&w.state!=='gone'?(w.state+' · '+w.now):'';
+    const rv=b.querySelector('.rv'),on=!!(S.boost&&(S.boost.revisedTags||[]).indexOf(b.dataset.k)>=0);
+    if(on&&!rv){const x=document.createElement('i');x.className='rv';x.textContent='✦';x.title='Revised lately';b.querySelector('span').insertBefore(x,el)}else if(!on&&rv)rv.remove()})}
 
 // ---------- weeds that grow and die back ----------
 const weedState=(now,prev)=>!now?'gone':now<=2?'dying':now>prev?'growing':now<prev?'wilting':'steady';
@@ -480,7 +489,8 @@ function drawToday(){if(!S.day||!$('today'))return;const R=S.day.rule||{fullBloo
   const need=Math.max(0,Math.ceil(R.fullBloom/100*goal-clean)),st=S.day.streak||0;
   const msg=pct>=R.lush?`Lush bloom today.`:pct>=R.fullBloom?`Full bloom today.`:`${need} more clean minutes to full bloom.`;
   const why=[];if(top&&top[1]>1&&top[0]!=='(no name)')why.push(`${esc(top[0])} ×${top[1]} has deep roots`);if(D.kinds>2)why.push(`${D.kinds} kinds are spreading`);
-  $('today').innerHTML=`<div class="hd"><span>Today's growth</span><b>${pct}%</b></div>${svg}
+  const B=S.boost||{},boostHtml=B.yesterday?`<div class="boostb">✦ Boosted by last night's revision</div><div class="ft" style="margin-top:6px">You revised ${B.moments} moment${B.moments===1?'':'s'}${B.plans?` and wrote ${B.plans} if-then plan${B.plans===1?'':'s'}`:''}.${B.lift!=null?` Days after revision average <b style="color:var(--tx)">${B.lift>=0?'+':''}${B.lift}%</b>.`:''}</div>`:'';
+  $('today').innerHTML=`<div class="hd"><span>Today's growth</span><b>${pct}%</b></div>${boostHtml}${svg}
     <div class="br"><span>💧 Flower watered</span><span>${fmtM(water)} <em>of ${fmtM(goal)}</em></span></div><div class="bar"><i style="width:${Math.min(100,water/goal*100)}%;background:var(--acc)"></i></div>
     <div class="br"><span>Weeds drank</span><span>${fmtM(D.total)} <em>· ${tags.length} weed${tags.length===1?'':'s'}</em></span></div><div class="bar"><i style="width:${Math.min(100,D.total/goal*100)}%;background:#C9A46B"></i></div>
     <div class="ft">${msg}${why.length?' '+why.join(', ')+'.':''}${st?` Bloom streak: ${st} day${st===1?'':'s'}.`:''}</div>`}
@@ -557,7 +567,7 @@ $('strip').onclick=openDotList;$('count').onclick=openDotList;
 // ---------- grow ----------
 let gView='garden';
 document.querySelectorAll('#gview span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#gview span').forEach(y=>y.classList.toggle('on',y===x));gView=x.dataset.g;
-  $('growBody').style.display=gView==='garden'?'block':'none';$('detailWrap').style.display=gView==='garden'?'none':'block';loadStats()});
+  $('growBody').style.display=gView!=='detail'?'block':'none';$('detailWrap').style.display=gView==='detail'?'block':'none';loadStats()});
 const BLOOMS=['#E9A6A0','#F2C27A','#B9B4F0','#9FD3C7','#F0B3C6','#C7B8E8','#F4D58D','#A8D5E2'];
 function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
   run('getGarden').then(G=>{S.garden=G;drawGarden();
@@ -585,6 +595,23 @@ function showLapse(G,i){const a=G.areas[i];if(!a)return;let cum=0;
     return `<div style="text-align:center"><div style="border-radius:12px;background:var(--card);border:.5px solid var(--line);overflow:hidden"><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${o}</svg></div><div class="muted" style="font-size:10px;margin-top:3px">W${w+1}${w===a.growth.length-1?' · now':''}</div></div>`});
   $('lapse').innerHTML=`<div class="sec">${esc(a.name)} · the cycle so far</div><div style="display:grid;grid-template-columns:repeat(${frames.length>4?3:2},1fr);gap:8px">${frames.join('')}</div>`;
   $('lapse').scrollIntoView({behavior:'smooth',block:'start'})}
+
+function loadRevEffect(){$('growBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getRevisionEffect').then(E=>{const acc='var(--accTx)';
+    const head=(l,r)=>`<div class="hd" style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:.5px solid var(--line);padding-bottom:6px"><span style="font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)">${l}</span><b style="font-size:13px;color:${acc}">${r}</b></div>`;
+    if(E.nights<E.need){const dots=Array.from({length:E.need},(_,k)=>`<span style="${k<E.nights?'background:color-mix(in srgb,var(--accTx) 16%,transparent);color:var(--accTx)':'border:.5px dashed var(--mut);color:var(--mut)'}">${k<E.nights?'✦':''}</span>`).join('');
+      $('growBody').innerHTML=`<div class="gh">Revision effect</div><div class="today">${head('Revision effect','<span style="color:var(--sub);font-weight:600">building</span>')}<div class="nightdots">${dots}</div><div class="ft">${E.nights} revision night${E.nights===1?'':'s'} so far. ${E.need-E.nights} more and the boost shows up here.</div></div>
+        <div class="muted" style="margin-top:12px">A revision night is a day where you replayed at least one moment or wrote an if-then. Revision adds no water; this page shows what it does to your focused days and your weeds.</div>`;return}
+    const N=E.nextDay,lift=N.after!=null&&N.without!=null?N.after-N.without:null;
+    const c1=`<div class="today">${head('The next day',lift==null?'—':(lift>=0?'+':'')+lift+'% boost')}
+      <div class="rvbars"><div><i style="height:${Math.max(4,(N.without||0)*.8)}px;background:var(--line)"></i><span>no revision</span><b>${N.without==null?'—':N.without+'%'}</b></div><div><i style="height:${Math.max(4,(N.after||0)*.8)}px;background:var(--acc)"></i><span>after revision</span><b>${N.after==null?'—':N.after+'%'}</b></div></div>
+      <div class="ft">Average Today's growth on days after a revision night (${N.afterDays}), compared with days after none (${N.withoutDays}). ${E.nights} nights so far.</div></div>`;
+    const mx=Math.max(1,...E.weeds.map(w=>Math.max(w.before,w.after)));
+    const rows=E.weeds.map(w=>`<div class="wrow"><div class="t"><span>${esc(w.tag)} <i class="rv" style="display:inline;font-style:normal;color:var(--accTx)">✦</i></span><em>${w.before} → ${w.after}</em></div><i style="width:${w.before/mx*100}%;background:${color(w.tag)};opacity:.35"></i><i style="width:${Math.max(2,w.after/mx*100)}%;background:${color(w.tag)}"></i></div>`).join('')||'<div class="ft">No revised weed has had 3 days since its revision yet.</div>';
+    const c2=`<div class="today" style="margin-top:10px">${head('Weeds you worked on',E.revisedChange==null?'—':(E.revisedChange>=0?E.revisedChange+'% less':(-E.revisedChange)+'% more'))}${rows}
+      <div class="ft">The 7 days before you first revised each weed, then the days since (scaled to a week). ${E.revisedChange!=null?`Revised weeds came back ${E.revisedChange>=0?E.revisedChange+'% less':(-E.revisedChange)+'% more'}`:''}${E.otherChange!=null?`; the others ${E.otherChange>=0?E.otherChange+'% less':(-E.otherChange)+'% more'}.`:'.'}</div></div>`;
+    $('growBody').innerHTML=`<div class="gh">Revision effect</div>${c1}${c2}`})
+  .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 
 // ---------- balance ----------
 const EXS={Yes:100,Partial:50,No:0};
@@ -722,7 +749,7 @@ $('toStats').onclick=()=>show('statsView');$('stBack').onclick=()=>show('tapView
 document.querySelectorAll('#seg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#seg span').forEach(y=>y.classList.remove('on'));x.classList.add('on');stRange=x.dataset.r;loadStats()});
 let stMode='dots';
 document.querySelectorAll('#mode span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#mode span').forEach(y=>y.classList.toggle('on',y===x));stMode=x.dataset.m;$('seg').style.display=stMode==='bal'?'none':'flex';loadStats()});
-function loadStats(){if(gView==='garden')return loadGrow();if(stMode==='bal')return loadBalance();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+function loadStats(){if(gView==='garden')return loadGrow();if(gView==='rev')return loadRevEffect();if(stMode==='bal')return loadBalance();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
   run('getStats',stRange).then(drawStats).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 const sideOf=k=>{const t=S.tags.find(x=>x.key===k);return t?(t.side==='Toward'?'T':'A'):''};
 function awayToward(G){const D=G.dots.filter(d=>sideOf(d.tag)),A=D.filter(d=>sideOf(d.tag)==='A'),T=D.filter(d=>sideOf(d.tag)==='T');
@@ -847,7 +874,7 @@ function printRev(){const go=L=>{const day=new Date().toLocaleDateString([], {we
   if(RV.view==='hist'&&RV.hist)go(RV.hist.filter(m=>m.date===RV.hist[0].date));else go(RV.list)}
 
 function applyInit(i){try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
-  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;S.garden=i.garden||S.garden;S.day=i.day||S.day;
+  S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;S.garden=i.garden||S.garden;S.day=i.day||S.day;S.boost=i.boost||S.boost;
   // dots still waiting to be sent stay on the strip
   Qget().forEach(x=>S.today.push({queued:x.id,ts:x.ts,time:new Date(x.ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:x.area,activity:x.activity,tag:x.tag,note:x.note,gap:0}));
   last=S.today[S.today.length-1]||null;setAct(i.activity||'');buildGrid();drawStrip();tick()}

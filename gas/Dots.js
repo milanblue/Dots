@@ -71,6 +71,7 @@ function dotsInit() {
     detail: p.getProperty('dotsDetail') || '',
     garden: getGarden(),
     day: dotsDay_(ss),
+    boost: dotsBoost_(ss),
   };
 }
 
@@ -1125,7 +1126,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1310,7 +1311,7 @@ function saveDailyGoal(mins) {
 }
 
 /** Minutes watered in finished sessions today (a running session is added on the page), and the goal. */
-function dotsDay_(ss) {
+function dotsDay_(ss, opts) {
   const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), goal = dotsDailyGoal_();
   const since = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), tz, 'yyyy-MM-dd');
   const water = {}, tags = {};
@@ -1329,6 +1330,7 @@ function dotsDay_(ss) {
     });
   }
   const pct = d => Math.max(0, Math.round(((water[d] || 0) - dotsDrink_(tags[d] || [])) / goal * 100));
+  if (opts && opts.scores) { const out = {}; Object.keys(water).forEach(d => { if (water[d] > 0) out[d] = pct(d); }); return { scores: out, tags }; }
   // Bloom streak: days in a row at full bloom or better, counting today only once it gets there.
   let streak = 0;
   for (let i = 0; i < 40; i++) {
@@ -1342,3 +1344,70 @@ function dotsDay_(ss) {
 }
 
 function getDay() { return dotsDay_(SpreadsheetApp.getActive()); }
+
+// ---------- revision effect ----------
+// Revision adds no water. It is measured: how the day after a revision night goes,
+// and how the weeds you revised come back over the next 7 days.
+
+function dotsRevisions_(ss) {
+  const rv = ss.getSheetByName('Revision'), tz = ss.getSpreadsheetTimeZone(), tags = dotsConfig_(ss).tags.map(t => t.key);
+  const out = [];
+  if (!rv || rv.getLastRow() < 2) return out;
+  const w = Math.min(Math.max(rv.getLastColumn(), 8), 9);
+  rv.getRange(2, 1, rv.getLastRow() - 1, w).getValues().forEach(r => {
+    const replay = String(r[8] || '') || (r[5] === true ? 'Yes' : '');
+    const plan = String(r[6] || '').trim();
+    if (!replay && !plan) return;
+    if (replay === 'Not yet' && !plan) return;
+    const text = String(r[2] || '');
+    out.push({ date: dotsDateKey_(r[0], tz), tag: tags.find(t => text.indexOf(t) >= 0) || '', replay, plan: !!plan });
+  });
+  return out;
+}
+
+function dotsShift_(key, days) {
+  const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + days);
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+/** Everything the Grow → Revision page shows. */
+function getRevisionEffect() {
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const R = dotsRevisions_(ss), nights = {};
+  R.forEach(x => { nights[x.date] = true; });
+  const nightList = Object.keys(nights).sort();
+  const sc = dotsDay_(ss, { scores: true });
+  // The next day: average Today's growth after a revision night vs after none (days with any watering).
+  const after = [], without = [];
+  Object.keys(sc.scores).forEach(d => { if (d === today) return; (nights[dotsShift_(d, -1)] ? after : without).push(sc.scores[d]); });
+  const avg = a => a.length ? Math.round(a.reduce((p, q) => p + q, 0) / a.length) : null;
+  // Weeds you worked on: each revised weed, 7 days before its first revision vs the days since (scaled to 7).
+  const first = {};
+  R.forEach(x => { if (x.tag && (!first[x.tag] || x.date < first[x.tag])) first[x.tag] = x.date; });
+  const count = (tag, from, to) => { let n = 0; Object.keys(sc.tags).forEach(d => { if (d >= from && d <= to) sc.tags[d].forEach(t => { if (t === tag) n++; }); }); return n; };
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+  const weeds = Object.keys(first).map(tag => {
+    const r = first[tag], before = count(tag, dotsShift_(r, -6), r), seen = Math.min(7, daysBetween(r, today));
+    if (seen < 3) return null;
+    const aft = Math.round(count(tag, dotsShift_(r, 1), dotsShift_(r, seen)) * 7 / seen);
+    return { tag, before, after: aft, since: r };
+  }).filter(Boolean);
+  const others = dotsConfig_(ss).tags.map(t => t.key).filter(t => !first[t]).map(tag => ({ tag, before: count(tag, dotsShift_(today, -13), dotsShift_(today, -7)), after: count(tag, dotsShift_(today, -6), today) })).filter(x => x.before || x.after);
+  const change = L => { const b = L.reduce((p, x) => p + x.before, 0), a = L.reduce((p, x) => p + x.after, 0); return b ? Math.round((1 - a / b) * 100) : null; };
+  return { nights: nightList.length, need: 5, nextDay: { after: avg(after), without: avg(without), afterDays: after.length, withoutDays: without.length },
+    weeds, revisedChange: change(weeds), otherChange: change(others) };
+}
+
+/** For the Garden page: was last night a revision night, and which weeds have been revised lately. */
+function dotsBoost_(ss) {
+  const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const yest = dotsShift_(today, -1), since = dotsShift_(today, -14);
+  const R = dotsRevisions_(ss), last = R.filter(x => x.date === yest);
+  const recent = {};
+  R.forEach(x => { if (x.tag && x.date >= since) recent[x.tag] = true; });
+  let lift = null;
+  try { const e = getRevisionEffect(); if (e.nights >= e.need && e.nextDay.after != null && e.nextDay.without != null) lift = e.nextDay.after - e.nextDay.without; } catch (err) {}
+  return { yesterday: last.length > 0, moments: last.length, plans: last.filter(x => x.plan).length, revisedTags: Object.keys(recent), lift };
+}
