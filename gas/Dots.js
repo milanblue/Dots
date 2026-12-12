@@ -223,7 +223,8 @@ function getTonight() {
       const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
       // Today's moments, plus earlier ones not yet replayed.
       if (d === key || r[5] !== true) {
-        out.push({ row: i + 2, date: d, today: d === key, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6], replay: dotsReplay_(rv, i + 2) });
+        out.push({ row: i + 2, key: String(r[1] || ''), date: d, today: d === key, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6],
+          replay: dotsReplay_(rv, i + 2), weed: rv.getLastColumn() >= 10 ? String(rv.getRange(i + 2, 10).getValue() || '') : '' });
       }
     });
   }
@@ -1126,7 +1127,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1353,14 +1354,14 @@ function dotsRevisions_(ss) {
   const rv = ss.getSheetByName('Revision'), tz = ss.getSpreadsheetTimeZone(), tags = dotsConfig_(ss).tags.map(t => t.key);
   const out = [];
   if (!rv || rv.getLastRow() < 2) return out;
-  const w = Math.min(Math.max(rv.getLastColumn(), 8), 9);
+  const w = Math.min(Math.max(rv.getLastColumn(), 8), 10);
   rv.getRange(2, 1, rv.getLastRow() - 1, w).getValues().forEach(r => {
     const replay = String(r[8] || '') || (r[5] === true ? 'Yes' : '');
     const plan = String(r[6] || '').trim();
     if (!replay && !plan) return;
     if (replay === 'Not yet' && !plan) return;
     const text = String(r[2] || '');
-    out.push({ date: dotsDateKey_(r[0], tz), tag: tags.find(t => text.indexOf(t) >= 0) || '', replay, plan: !!plan });
+    out.push({ date: dotsDateKey_(r[0], tz), tag: String(r[9] || '') || tags.find(t => text.indexOf(t) >= 0) || '', replay, plan: !!plan });
   });
   return out;
 }
@@ -1410,4 +1411,50 @@ function dotsBoost_(ss) {
   let lift = null;
   try { const e = getRevisionEffect(); if (e.nights >= e.need && e.nextDay.after != null && e.nextDay.without != null) lift = e.nextDay.after - e.nextDay.without; } catch (err) {}
   return { yesterday: last.length > 0, moments: last.length, plans: last.filter(x => x.plan).length, revisedTags: Object.keys(recent), lift };
+}
+
+// ---------- revision: edit, remove, swap ----------
+
+function dotsRevHeaders_(rv) {
+  if (rv.getRange('I1').getValue() === '') rv.getRange('I1').setValue('Replay').setFontWeight('bold').setBackground('#f3f3f3');
+  if (rv.getRange('J1').getValue() === '') rv.getRange('J1').setValue('Weed').setFontWeight('bold').setBackground('#f3f3f3');
+}
+
+function dotsRevRow_(rv, row) {
+  row = Number(row);
+  if (!(row >= 2 && row <= rv.getLastRow())) throw new Error('That moment is no longer there. Reload the page.');
+  return row;
+}
+
+/** Changes a moment's words, its weed and what actually happened. */
+function editMoment(row, moment, weed, what) {
+  const rv = SpreadsheetApp.getActive().getSheetByName('Revision');
+  row = dotsRevRow_(rv, row); dotsRevHeaders_(rv);
+  rv.getRange(row, 3).setValue(String(moment || '').trim());
+  rv.getRange(row, 5).setValue(String(what || '').trim());
+  rv.getRange(row, 10).setValue(String(weed || ''));
+  return true;
+}
+
+function deleteMoment(row) {
+  const rv = SpreadsheetApp.getActive().getSheetByName('Revision');
+  rv.deleteRow(dotsRevRow_(rv, row));
+  return true;
+}
+
+/** Puts another moment in this one's place: one of today's dots (dotRow) or your own words (text). Answers start fresh. */
+function swapMoment(row, dotRow, text) {
+  const ss = SpreadsheetApp.getActive(), rv = ss.getSheetByName('Revision'), tz = ss.getSpreadsheetTimeZone();
+  row = dotsRevRow_(rv, row); dotsRevHeaders_(rv);
+  let key, moment, what = '', weed = '';
+  if (dotRow) {
+    const v = ss.getSheetByName('Dots').getRange(Number(dotRow), 1, 1, DOTS.head.length).getValues()[0];
+    key = 'dot:' + dotRow;
+    moment = [Utilities.formatDate(new Date(v[0]), tz, 'h:mm a'), v[3], v[4], v[5]].filter(String).join(' · ');
+    what = String(v[6] || ''); weed = String(v[5] || '');
+  } else { key = 'me:' + Date.now(); moment = String(text || '').trim(); }
+  if (!moment) throw new Error('Pick a moment or write one.');
+  rv.getRange(row, 2, 1, 6).setValues([[key, moment, dotRow ? 'Swapped' : 'Me', what, false, '']]);
+  rv.getRange(row, 9, 1, 2).setValues([['', weed]]);
+  return true;
 }

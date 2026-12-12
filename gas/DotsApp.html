@@ -240,6 +240,17 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.yn .vYes{color:#4E8F5E}.yn .vPartial{color:#A87C22}.yn .vNo{color:#B85C55}
+.yn .vYes.on{background:rgba(78,143,94,.14);border-color:#4E8F5E}.yn .vPartial.on{background:rgba(168,124,34,.13);border-color:#A87C22}.yn .vNo.on{background:rgba(184,92,85,.13);border-color:#B85C55}
+@media (prefers-color-scheme:dark){.yn .vYes{color:#8fe3a8}.yn .vPartial{color:#ffe08a}.yn .vNo{color:#ff9b94}
+.yn .vYes.on{background:rgba(143,227,168,.16);border-color:#8fe3a8}.yn .vPartial.on{background:rgba(255,224,138,.14);border-color:#ffe08a}.yn .vNo.on{background:rgba(255,155,148,.15);border-color:#ff9b94}}
+.car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.car::-webkit-scrollbar{display:none}
+.rcard{flex:none;width:86%;scroll-snap-align:center;border-radius:18px;background:var(--card);border:.5px solid var(--line);padding:13px;box-sizing:border-box}
+.rcard .rtop{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub)}
+.rcard .mom{font-size:18px;margin-top:6px}
+.rdots{display:flex;justify-content:center;gap:6px;margin:8px 0 10px}.rdots i{width:6px;height:6px;border-radius:3px;background:var(--line);cursor:pointer;transition:width .2s}.rdots i.on{width:16px;background:var(--accTx)}
+.orow{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:.5px solid var(--line);font-size:13px;cursor:pointer}.orow .tm{color:var(--sub);width:58px;flex:none}.orow .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.orow em{font-style:normal;color:var(--sub)}.orow b{color:var(--accTx);font-weight:400;font-size:16px}
+
 .boostb{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;background:color-mix(in srgb,var(--accTx) 14%,transparent);color:var(--accTx);font-size:11.5px;font-weight:600;margin-top:9px}
 .wd .rv{font-style:normal;color:var(--accTx);margin-left:4px;font-size:11px}
 .rvbars{display:flex;gap:16px;align-items:flex-end;height:96px;margin-top:10px;padding:0 20px}.rvbars>div{flex:1;text-align:center}.rvbars i{display:block;border-radius:8px}
@@ -826,40 +837,67 @@ function show(v){if(v===cur)return;closeMenu();VIEWS.forEach(x=>$(x).classList.t
 $('toTonight').onclick=()=>show('tonightView');$('toTap').onclick=()=>show('tapView');$('toDots').onclick=()=>show('tapView');
 let tx=0,ty=0,tOk=false;
 document.addEventListener('touchstart',e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;
-  tOk=!e.target.closest('input,textarea,select,.menu,.tsel,.chips')&&!document.querySelector('.ov.on')},{passive:true});
+  tOk=!e.target.closest('input,textarea,select,.menu,.tsel,.chips,.car')&&!document.querySelector('.ov.on')},{passive:true});
 document.addEventListener('touchend',e=>{if(!tOk)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
   if(Math.abs(dx)<70||Math.abs(dx)<1.6*Math.abs(dy))return;const i=VIEWS.indexOf(cur)+(dx<0?1:-1);if(i>=0&&i<VIEWS.length)show(VIEWS[i])},{passive:true});
 $('docBtn').onclick=printRev;
 
-let RV={list:[],i:0,view:'now'};
+let RV={list:[],i:null,view:'now'};
 document.querySelectorAll('#rvSeg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#rvSeg span').forEach(y=>y.classList.toggle('on',y===x));RV.view=x.dataset.v;loadTonight()});
 const tagIn=t=>S.tags.find(x=>String(t||'').indexOf(x.key)>=0);
 const splitIf=t=>{const m=/^\s*if\s+(.*?)\s+then\s+(.*)$/i.exec(t||'');return m?[m[1],m[2]]:['',t||'']};
 function loadTonight(){if(RV.view==='hist')return loadHistory();$('rvBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
-  run('getTonight').then(T=>{RV.list=T.moments.filter(m=>!m.replayed||m.today);RV.today=T.today;RV.i=RV.list.findIndex(m=>!m.replayed&&!m.replay);if(RV.i<0)RV.i=RV.list.length;drawRev()})
+  run('getTonight').then(T=>{RV.list=T.moments.filter(m=>!m.replayed||m.today);RV.today=T.today;if(RV.i==null){RV.i=RV.list.findIndex(m=>!m.replayed&&!m.replay);if(RV.i<0)RV.i=RV.list.length}RV.edit=null;drawRev()})
     .catch(e=>$('rvBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
-function drawRev(){const L=RV.list,i=RV.i;
-  if(i>=L.length){const done=L.filter(m=>m.replay||m.replayed);
-    $('rvBody').innerHTML=`<div class="bcard" style="text-align:center;padding:16px"><div class="mom" style="margin:0">${L.length?'That\'s all for now':'Nothing to revisit yet'}</div>
-      <div class="d" style="margin-top:6px">${L.length?done.length+' of '+L.length+' replayed today.':'Star a dot, or repeated tags will add moments here on their own.'}</div></div>
-      ${L.length?'<button class="link" id="rvAgain" style="color:var(--acc);margin-top:10px">Go through them again</button>':''}
-      <div class="rq">Add a moment</div><div class="addp" style="margin:0"><input id="addIn" placeholder="Something you want to revisit"><button class="btn" id="addGo">Add</button></div>
-      ${RV.today&&RV.today.length?`<div class="rq">From today's dots</div>`+RV.today.slice().reverse().slice(0,8).map(d=>`<div class="hrow" data-r="${d.row}" style="cursor:pointer"><i style="background:${color(d.tag)}"></i><div>${esc(d.time)} · ${esc(d.tag||'No tag')}<div class="it">${esc([d.activity||d.area,d.note].filter(String).join(' — '))}</div></div></div>`).join(''):''}`;
-    if($('rvAgain'))$('rvAgain').onclick=()=>{RV.i=0;drawRev()};
-    const add=()=>{const v=$('addIn').value.trim();if(v)run('addMoment',v).then(loadTonight)};$('addGo').onclick=add;$('addIn').onkeydown=e=>{if(e.key==='Enter')add()};
-    document.querySelectorAll('#rvBody .hrow[data-r]').forEach(r=>r.onclick=()=>run('markRevisit',+r.dataset.r).then(loadTonight));return}
-  const m=L[i],t=tagIn(m.moment),rep=(/×(\d+)/.exec(m.moment)||[])[1],[a,b]=splitIf(m.ifthen);let ans=m.replay||(m.replayed?'Yes':'');
-  $('rvBody').innerHTML=`<div class="muted">Moment ${i+1} of ${L.length}</div><div class="rbar">${L.map((x,k)=>`<span class="${k<=i?'on':''}"></span>`).join('')}</div>
-    <div class="bcard"><div class="d" style="margin:0">${m.today?'Today':esc(fmt(m.date))} · ${esc(m.source)}</div><div class="mom">${esc(m.moment)}</div>
-      ${t?`<div style="margin-top:6px"><span class="pill2" style="background:${t.color}22;color:${t.color}">${esc(t.key)}</span>${rep?` <span class="pill2" style="background:${t.color}22;color:${t.color}">×${rep}</span>`:''}</div>`:''}</div>
-    <div class="rq">1 · Replay it</div><div class="bcard d" style="margin:0">Close your eyes. See it again, as the one who already has it.</div>
-    <div class="rq">2 · Did you replay it as the new self?</div><div class="yn" id="rvAns">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
-    <div class="rq">3 · Next time</div><div class="ifthen"><label><span>If</span><input id="rvIf" value="${esc(a)}" placeholder="it comes up again"></label><label><span>then</span><input id="rvThen" value="${esc(b)}" placeholder="what you'll do instead"></label></div>
-    <div class="rnav"><button class="btn ghost" id="rvSkip">Skip</button><button class="btn" id="rvNext" style="border-color:#8ab4ff88;color:#8ab4ff">${i+1<L.length?'Next moment ›':'Done'}</button></div>`;
-  document.querySelectorAll('#rvAns button').forEach(x=>x.onclick=()=>{ans=x.textContent;document.querySelectorAll('#rvAns button').forEach(y=>y.classList.toggle('on',y===x))});
-  $('rvSkip').onclick=()=>{RV.i++;drawRev()};
-  $('rvNext').onclick=()=>{const f=$('rvIf').value.trim(),th=$('rvThen').value.trim(),it=f||th?('If '+(f||'…')+' then '+(th||'…')):'';
-    m.replay=ans;m.replayed=ans==='Yes';m.ifthen=it;run('saveRevision',m.row,m.what||'',ans==='Yes',it,ans||'').catch(e=>hint(e.message,4000));RV.i++;drawRev()}}
+function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
+  const others=(RV.today||[]).filter(d=>!inRev.has('dot:'+d.row)).slice().reverse();
+  const card=(m,k)=>{const t=(m.weed&&S.tags.find(x=>x.key===m.weed))||tagIn(m.moment),rep=(/×(\d+)/.exec(m.moment)||[])[1],[a,b]=splitIf(m.ifthen),ans=m.replay||(m.replayed?'Yes':'');
+    if(RV.edit===k)return `<div class="rcard" data-k="${k}"><div class="rtop"><span>Editing</span><button class="link rdone" style="color:var(--accTx);font-weight:600">Done</button></div>
+      <label class="fld"><small>Moment</small><input class="eM" value="${esc(m.moment)}"></label>
+      <label class="fld"><small>Weed</small><select class="eW" style="width:100%;border:0;background:transparent;color:var(--tx);font:inherit;font-size:14px;outline:none"><option value="">—</option>${S.tags.map(x=>`<option ${t&&t.key===x.key?'selected':''}>${esc(x.key)}</option>`).join('')}</select></label>
+      <label class="fld"><small>What actually happened</small><input class="eWh" value="${esc(m.what||'')}" placeholder="Optional"></label>
+      <div class="rq">Replayed as the new self?</div><div class="yn">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
+      <div class="ifthen" style="margin-top:8px"><label><span>If</span><input class="rIf" value="${esc(a)}" placeholder="it comes up again"></label><label><span>then</span><input class="rThen" value="${esc(b)}" placeholder="what you'll do instead"></label></div>
+      <div class="rnav" style="margin-top:12px"><button class="danger rdel" style="margin:0">${RV.armed===k?'Tap again to remove':'Remove moment'}</button><button class="link rswap" style="color:var(--accTx);font-size:13px">⇄ Swap for another</button></div></div>`;
+    return `<div class="rcard" data-k="${k}"><div class="rtop"><span>${m.today?'Today':esc(fmt(m.date))} · ${esc(m.source)}</span><button class="link redit" style="color:var(--sub);font-size:14px">✎</button></div>
+      <div class="mom">${esc(m.moment)}</div>
+      ${t?`<div style="margin-top:6px"><span class="pill2" style="background:${t.color}22;color:${t.color}">${esc(t.key)}</span>${rep?` <span class="pill2" style="background:${t.color}22;color:${t.color}">×${rep}</span>`:''}</div>`:''}
+      <div class="rq">Replayed as the new self?</div><div class="yn">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
+      <div class="ifthen" style="margin-top:8px"><label><span>If</span><input class="rIf" value="${esc(a)}" placeholder="it comes up again"></label><label><span>then</span><input class="rThen" value="${esc(b)}" placeholder="what you'll do instead"></label></div></div>`};
+  const doneN=L.filter(m=>m.replay&&m.replay!=='Not yet'||m.replayed).length;
+  const end=`<div class="rcard rend"><div class="mom" style="margin-top:0">${L.length?(doneN===L.length?"That's all for now":doneN+' of '+L.length+' replayed'):'Nothing to revisit yet'}</div>
+    <div class="ft" style="font-size:12px;color:var(--sub);margin-top:6px">${L.length?'Swipe back to any moment to change it.':'Add one from today, or write your own.'}</div>
+    <div class="rq">Add a moment</div><div class="addp" style="margin:0"><input id="addIn" placeholder="Something you want to revisit"><button class="btn" id="addGo">Add</button></div></div>`;
+  const n=L.length+1;
+  $('rvBody').innerHTML=`<div class="muted" style="text-align:center" id="rvPos"></div><div class="rdots" id="rvDots">${Array.from({length:n},(_,k)=>`<i data-k="${k}"></i>`).join('')}</div>
+    <div class="car" id="rvCar">${L.map(card).join('')}${end}</div>
+    <div class="rq" style="margin-top:16px">Other moments today</div>
+    ${others.length?others.map(d=>`<div class="orow" data-r="${d.row}">${weedIcon(d.tag?color(d.tag):CSSV('--mut'))}<span class="tm">${esc(d.time)}</span><span class="tx">${esc(d.tag||'No name')}${d.note?` <em>· ${esc(d.note)}</em>`:''}</span><b>+</b></div>`).join(''):'<div class="muted">Every moment from today is already here.</div>'}`;
+  const car=$('rvCar'),pos=()=>{const k=Math.round(car.scrollLeft/(car.firstElementChild?car.firstElementChild.offsetWidth+10:1));RV.i=Math.max(0,Math.min(n-1,k));
+    $('rvPos').textContent=RV.i<L.length?`Moment ${RV.i+1} of ${L.length} · swipe ‹ ›`:'';document.querySelectorAll('#rvDots i').forEach((x,q)=>x.classList.toggle('on',q===RV.i))};
+  car.onscroll=()=>{clearTimeout(pos.t);pos.t=setTimeout(pos,60)};
+  document.querySelectorAll('#rvDots i').forEach(x=>x.onclick=()=>car.scrollTo({left:(+x.dataset.k)*(car.firstElementChild.offsetWidth+10),behavior:'smooth'}));
+  requestAnimationFrame(()=>{car.scrollLeft=Math.min(RV.i||0,n-1)*(car.firstElementChild.offsetWidth+10);pos()});
+  const save=(m,el)=>{const f=el.querySelector('.rIf').value.trim(),th=el.querySelector('.rThen').value.trim();m.ifthen=f||th?('If '+(f||'…')+' then '+(th||'…')):'';
+    run('saveRevision',m.row,m.what||'',m.replay==='Yes',m.ifthen,m.replay||'').catch(e=>hint(e.message,4000))};
+  car.querySelectorAll('.rcard[data-k]').forEach(el=>{const k=+el.dataset.k,m=L[k];
+    el.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{m.replay=b.textContent;m.replayed=m.replay==='Yes';el.querySelectorAll('.yn button').forEach(y=>y.classList.toggle('on',y===b));save(m,el)});
+    el.querySelectorAll('.rIf,.rThen').forEach(x=>x.onchange=()=>save(m,el));
+    const ed=el.querySelector('.redit');if(ed)ed.onclick=()=>{RV.edit=k;RV.armed=null;RV.i=k;drawRev()};
+    const dn=el.querySelector('.rdone');if(dn)dn.onclick=()=>{m.moment=el.querySelector('.eM').value.trim()||m.moment;m.weed=el.querySelector('.eW').value;m.what=el.querySelector('.eWh').value.trim();
+      save(m,el);run('editMoment',m.row,m.moment,m.weed,m.what).catch(e=>hint(e.message,4000));RV.edit=null;drawRev()};
+    const dl=el.querySelector('.rdel');if(dl)dl.onclick=()=>{if(RV.armed!==k){RV.armed=k;dl.textContent='Tap again to remove';return}RV.edit=null;RV.armed=null;run('deleteMoment',m.row).then(loadTonight).catch(e=>hint(e.message,4000))};
+    const sw=el.querySelector('.rswap');if(sw)sw.onclick=()=>openSwap(m)});
+  const add=()=>{const v=$('addIn').value.trim();if(v)run('addMoment',v).then(loadTonight)};$('addGo').onclick=add;$('addIn').onkeydown=e=>{if(e.key==='Enter')add()};
+  document.querySelectorAll('#rvBody .orow').forEach(r=>r.onclick=()=>{r.style.opacity=.4;run('markRevisit',+r.dataset.r).then(()=>{RV.i=L.length;loadTonight()})})}
+function openSwap(m){const inRev=new Set(RV.list.map(x=>x.key)),others=(RV.today||[]).filter(d=>!inRev.has('dot:'+d.row)).slice().reverse();
+  $('dotEdBody').innerHTML=`<div class="t2">Swap this moment<button class="link" id="swX">Cancel</button></div><div class="muted" style="margin-bottom:6px">Replacing: "${esc(m.moment)}"</div>
+    <div class="rq">Pick another moment from today</div>${others.map(d=>`<div class="orow" data-r="${d.row}">${weedIcon(d.tag?color(d.tag):CSSV('--mut'))}<span class="tm">${esc(d.time)}</span><span class="tx">${esc(d.tag||'No name')}${d.note?` <em>· ${esc(d.note)}</em>`:''}</span><b>⇄</b></div>`).join('')||'<div class="muted">No other moments today.</div>'}
+    <div class="addp" style="margin-top:10px"><input id="swIn" placeholder="Or write your own moment"><button class="btn" id="swGo">Use</button></div>`;
+  $('dotEd').classList.add('on');$('swX').onclick=closeEd;
+  const done=p=>p.then(()=>{closeEd();RV.edit=null;loadTonight()}).catch(e=>hint(e.message,4000));
+  $('dotEdBody').querySelectorAll('.orow').forEach(r=>r.onclick=()=>done(run('swapMoment',m.row,+r.dataset.r,'')));
+  $('swGo').onclick=()=>{const v=$('swIn').value.trim();if(v)done(run('swapMoment',m.row,0,v))}}
 function loadHistory(){$('rvBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
   run('getRevisionHistory',21).then(H=>{RV.hist=H;const by={};H.forEach(m=>(by[m.date]=by[m.date]||[]).push(m));
     $('rvBody').innerHTML=Object.keys(by).map(d=>`<div class="hday">${esc(new Date(d+'T12:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}))} · ${by[d].length}</div>`+
