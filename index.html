@@ -62,6 +62,23 @@ select.area option{font-size:16px}
 .nrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0;border-bottom:.5px solid var(--line)}
 .nrow b{margin-right:8px}
 .after.on{opacity:1;pointer-events:auto}
+.rbar{display:flex;gap:5px;margin:6px 0 10px}.rbar span{flex:1;height:3px;border-radius:2px;background:var(--line)}.rbar .on{background:#8ab4ff}
+.mom{font-size:17px;font-weight:600;line-height:1.3;margin-top:4px}
+.rq{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px}
+.ifthen{display:flex;flex-direction:column;gap:6px}.ifthen label{display:flex;align-items:center;gap:8px;background:var(--chip);border-radius:10px;padding:2px 10px}
+.ifthen label span{font-size:12px;color:var(--sub);min-width:30px}.ifthen input{flex:1;border:0;background:transparent;color:var(--tx);font:inherit;font-size:14px;padding:8px 0;outline:none}
+.rnav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.hday{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:16px 0 4px}
+.hrow{display:flex;gap:9px;padding:8px 0;border-bottom:.5px solid var(--line);font-size:13px}.hrow i{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.hrow .it{color:var(--sub);font-size:12px;margin-top:2px}
+.abar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}.abar i{display:block;height:100%}
+.leg{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:5px}
+.ruler{position:relative;height:34px;margin:6px 2px 0}.ruler:before{content:'';position:absolute;left:0;right:0;top:16px;height:1px;background:var(--line)}
+.ruler .mid{position:absolute;left:50%;top:4px;width:1px;height:26px;background:var(--sub);opacity:.5}
+.ruler i{position:absolute;top:12px;width:9px;height:9px;border-radius:50%;margin-left:-4px}
+.bcard{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.bcard .h{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13.5px}.bcard .d{font-size:12px;color:var(--sub);margin-top:4px}
+.pill2{font-size:10.5px;padding:2px 8px;border-radius:10px;font-weight:500}
 .pk2{display:flex;justify-content:center;gap:30px;width:100%}
 .pkc{position:relative;text-align:center}.pkc small{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .pkb{border:0;background:none;color:var(--tx);font:inherit;font-size:16px;font-weight:600;padding:1px 2px 3px;border-bottom:.5px solid var(--line);cursor:pointer;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
@@ -247,27 +264,15 @@ select.area{appearance:none;-webkit-appearance:none}
 
 <div id="statsView" class="hide">
   <div class="nav3"><button class="link" id="stBack">‹ Dots</button><span>Stats</span><button class="link" id="stTonight">Tonight ›</button></div>
+  <div class="seg" id="mode" style="width:220px"><span data-m="dots" class="on">Dots</span><span data-m="bal">Balance</span></div>
   <div class="seg" id="seg"><span data-r="today" class="on">Today</span><span data-r="week">Week</span><span data-r="cycle">Cycle</span></div>
   <div id="stBody"><div class="muted" style="text-align:center">Loading…</div></div>
 </div>
 
 <div id="tonightView" class="hide">
-  <div class="row"><button class="link" id="toTap">‹ Dots</button><button class="link" id="docBtn">Open as document</button></div>
-  <h2>Tonight · five-minute revision</h2>
-  <div class="muted">Pick a moment, replay it as the person who has already done it, then write one if-then.</div>
-
-  <div class="sec">Moments to revisit</div>
-  <div id="moments"></div>
-  <div class="card add"><input id="addIn" placeholder="Add a moment you want to revisit" aria-label="Add a moment"></div>
-
-  <div class="sec">Today's dots · tap one to add it</div>
-  <div id="todayList"></div>
-
-  <div class="sec">Notes you keep writing · last 7 days</div>
-  <div id="repeated"></div>
-
-  <div class="sec">By tag, in time order</div>
-  <div id="bytag"></div>
+  <div class="nav3" style="justify-content:space-between"><button class="link" id="toTap">‹ Dots</button><span style="width:40px"></span><span>Revision</span><button class="link" id="docBtn" style="display:inline;color:var(--acc);font-size:13px">Print</button></div>
+  <div class="seg" id="rvSeg" style="width:200px"><span data-v="now" class="on">Now</span><span data-v="hist">History</span></div>
+  <div id="rvBody"><div class="muted" style="text-align:center">Loading…</div></div>
 </div>
 
 </div>
@@ -419,6 +424,36 @@ function openDotEd(d,back,after){edArmed=false;let tag=d.tag||'';
   draw();$('dotEd').classList.add('on')}
 $('strip').onclick=openDotList;$('count').onclick=openDotList;
 
+// ---------- balance ----------
+const EXS={Yes:100,Partial:50,No:0};
+function loadBalance(){$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getBalance').then(drawBalance).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+function drawBalance(B){const X=B.sessions;
+  if(!X.length){$('stBody').innerHTML=`<div class="muted" style="text-align:center;margin-top:30px">Answer the check-in after Stop (Yes · Partial · No).<br>Your balance line builds from those answers.</div>`;return}
+  // one point per week of the cycle (or per session if there are fewer than 3 weeks of data)
+  const wk=d=>Math.floor(days(B.start,d)/7);const byW={};X.forEach(x=>{(byW[wk(x.date)]=byW[wk(x.date)]||[]).push(EXS[x.ex])});
+  let pts=Object.keys(byW).map(Number).sort((a,b)=>a-b).map(w=>({x:w,y:byW[w].reduce((a,b)=>a+b,0)/byW[w].length,l:'W'+(w+1)}));
+  if(pts.length<3)pts=X.slice(-12).map((x,i)=>({x:i,y:EXS[x.ex],l:fmt(x.date)}));
+  const W=320,H=130,mx=Math.max(1,pts[pts.length-1].x-pts[0].x),X0=pts[0].x,px=p=>8+(p.x-X0)/mx*(W-16),py=v=>H-8-v/100*(H-16);
+  const path=pts.map((p,i)=>(i?'L':'M')+px(p).toFixed(1)+','+py(p.y).toFixed(1)).join(' ');
+  let dips='';pts.forEach((p,i)=>{if(p.y<60&&i>0&&pts[i-1].y>=60){dips+=`<rect x="${px(pts[i-1])}" y="8" width="${Math.max(14,px(p)-px(pts[i-1])+12)}" height="${H-16}" fill="#B9B3EE14"/><text x="${px(p)-4}" y="${H-12}" fill="#B9B3EE" font-size="9">dip · learning</text>`}});
+  const svg=`<svg viewBox="0 0 ${W} ${H+14}" width="100%" style="display:block"><rect x="0" y="${py(85)}" width="${W}" height="${py(60)-py(85)}" fill="#A8E6C618"/>
+    <text x="6" y="${py(85)+11}" fill="#A8E6C6" font-size="9">just enough challenge</text><text x="6" y="12" fill="#8e8e93" font-size="9">too easy · add one thing</text><text x="6" y="${H-12}" fill="#8e8e93" font-size="9">too much · simplify</text>
+    ${dips}<path d="${path}" fill="none" stroke="#8ab4ff" stroke-width="2"/>${pts.map(p=>`<circle cx="${px(p)}" cy="${py(p.y)}" r="3" fill="#8ab4ff"/>`).join('')}
+    <text x="4" y="${H+11}" fill="#6e6e73" font-size="9">${esc(pts[0].l)}</text><text x="${W-4}" y="${H+11}" fill="#6e6e73" font-size="9" text-anchor="end">${esc(pts[pts.length-1].l)}</text></svg>`;
+  // one card per area · task, from its most recent sessions
+  const G={};X.forEach(x=>{const k=x.area+(x.task?' · '+x.task:'');(G[k]=G[k]||[]).push(x.ex)});
+  const card=(k,L)=>{const r=L.slice(-5),yes=r.filter(e=>e==='Yes').length,no=L.slice(-4).filter(e=>e==='No').length;let st,c,tip;
+    if(r.length>=5&&yes===5){st='too easy';c='#E8C48A';tip='Yes 5 sessions in a row. Add one thing to the practice.'}
+    else if(L.length>=3&&no>=3){st='too much';c='#F2A5A3';tip='"No" '+no+' of the last '+Math.min(4,L.length)+'. Simplify: fewer things, one target, shorter block.'}
+    else if(L.length<3){st='building';c='#8e8e93';tip=L.length+' session'+(L.length===1?'':'s')+' so far. A few more to read the balance.'}
+    else{st='in the zone';c='#A8E6C6';tip='Mostly Yes with some Partial. Keep it.'}
+    return `<div class="bcard"><div class="h"><span>${esc(k)}</span><span class="pill2" style="background:${c}22;color:${c}">${st}</span></div><div class="d">${tip}</div>
+      <div style="display:flex;gap:4px;margin-top:6px">${L.slice(-10).map(e=>`<i style="width:8px;height:8px;border-radius:50%;background:${e==='Yes'?'#8fe3a8':e==='Partial'?'#ffe08a':'#ff9b94'}"></i>`).join('')}</div></div>`};
+  $('stBody').innerHTML=`<div class="sec" style="margin-top:4px">Execution · this cycle</div>${svg}
+    <div class="sec">By practice</div>${Object.keys(G).sort((a,b)=>G[b].length-G[a].length).map(k=>card(k,G[k])).join('')}
+    <div class="muted" style="margin-top:12px">Dips you take on on purpose, like a new practice, are part of learning. The line should climb back into the band.</div>`}
+
 // ---------- setup ----------
 let newSide='Away';let U=null,openA=null,selT=null,editT=null,cycEdit=false,dirty=false,armed='';
 const SW=['#BA7517','#E24B4A','#D85A30','#D4537E','#878787','#7F77DD','#1D9E75','#378ADD','#639922','#5F5E5A','#F2C94C','#2DC4C4','#9B51E0','#FF7AB6','#8D6E63','#FFFFFF'];
@@ -513,8 +548,20 @@ function areaOpts(sel){return S.areas.map(a=>`<option ${a===sel?'selected':''}>$
 let stRange='today';
 $('toStats').onclick=()=>show('statsView');$('stBack').onclick=()=>show('tapView');$('stTonight').onclick=()=>show('tonightView');
 document.querySelectorAll('#seg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#seg span').forEach(y=>y.classList.remove('on'));x.classList.add('on');stRange=x.dataset.r;loadStats()});
-function loadStats(){$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+let stMode='dots';
+document.querySelectorAll('#mode span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#mode span').forEach(y=>y.classList.toggle('on',y===x));stMode=x.dataset.m;$('seg').style.display=stMode==='bal'?'none':'flex';loadStats()});
+function loadStats(){if(stMode==='bal')return loadBalance();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
   run('getStats',stRange).then(drawStats).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+const sideOf=k=>{const t=S.tags.find(x=>x.key===k);return t?(t.side==='Toward'?'T':'A'):''};
+function awayToward(G){const D=G.dots.filter(d=>sideOf(d.tag)),A=D.filter(d=>sideOf(d.tag)==='A'),T=D.filter(d=>sideOf(d.tag)==='T');
+  if(!D.length)return `<div class="sec">Where attention lived</div><div class="muted">Tap Toward when you come back, and this fills in.</div>`;
+  const pa=Math.round(A.length/D.length*100),pt=100-pa,word=G.range==='today'?'yesterday':G.range==='week'?'last week':'';
+  const P=(G.prevTags||[]).filter(sideOf),pp=P.length?Math.round(P.filter(t=>sideOf(t)==='T').length/P.length*100):null;
+  const trend=pp==null||!word?'':(pt>pp?' ↑':pt<pp?' ↓':' =')+' from '+pp+'% '+word;
+  const place=(L,from,to)=>L.map((d,i)=>`<i data-r="${d.row}" style="left:${(L.length===1?(from+to)/2:from+(to-from)*i/(L.length-1)).toFixed(1)}%;background:${color(d.tag)};box-shadow:0 0 6px ${color(d.tag)}88" title="${esc(d.time+' · '+d.tag)}"></i>`).join('');
+  return `<div class="sec">Where attention lived</div><div class="abar"><i style="width:${pa}%;background:#F2A5A3aa"></i><i style="width:${pt}%;background:#A8E6C6aa"></i></div>
+    <div class="leg"><span>Away ${pa}%</span><span>Toward ${pt}%${trend}</span></div>
+    <div class="ruler"><span class="mid"></span>${place(A,4,44)}${place(T,56,96)}</div><div class="leg" style="color:var(--mut)"><span>← pulled away</span><span>came back →</span></div>`}
 function drawStats(G){const D=G.dots,n=D.length,word=G.range==='today'?'today':G.range==='week'?'this week':'this cycle';
   const cnt={};D.forEach(d=>{const t=d.tag||'Untagged';cnt[t]=(cnt[t]||0)+1});
   const order=S.tags.map(t=>t.key).concat(['Untagged']).filter(t=>cnt[t]);
@@ -532,10 +579,11 @@ function drawStats(G){const D=G.dots,n=D.length,word=G.range==='today'?'today':G
   $('stBody').innerHTML=`<div style="text-align:center">${ring}</div>
    <div class="cards"><div class="card"><div class="k">Avg gap</div><div class="v">${avg}</div></div><div class="card"><div class="k">Longest</div><div class="v">${lon}</div></div>
    <div class="card"><div class="k">Main pull</div><div class="v" style="font-size:17px;color:${top?color(top):'inherit'}">${esc(top||'—')}</div></div><div class="card"><div class="k">Revisit tonight</div><div class="v" style="font-size:17px">${G.revisit}</div></div></div>
+   ${awayToward(G)}
    <div class="sec">Your day · all areas${G.range==='today'?'':' · by time of day'}</div>${tl(D)}${axis}
    <div class="sec">By area</div>${areas.map(a=>{const ds=D.filter(d=>d.area===a);return `<div class="arow"><span>${esc(a)}</span><span class="muted">${ds.length} dot${ds.length===1?'':'s'}</span></div>${tl(ds)}`}).join('')||'<div class="muted">No dots yet.</div>'}
    <div class="sec">Notes and quick picks you keep using</div>${G.repeated.length?G.repeated.map(r=>`<div class="nrow"><span><b>×${r.count}</b>${esc(r.note)}</span><i style="width:9px;height:9px;border-radius:50%;background:${color(r.tag)};display:inline-block"></i></div>`).join(''):'<div class="muted">Once a note or quick pick comes up twice, it shows here.</div>'}<div class="muted" style="text-align:center;margin-top:14px">Tap a dot on a timeline to change or delete it.</div>`;
-  $('stBody').querySelectorAll('.tl i').forEach(i=>i.onclick=()=>{const d=D.find(x=>String(x.row)===i.dataset.r);if(d)openDotEd(d,null,loadStats)})}
+  $('stBody').querySelectorAll('.tl i,.ruler i').forEach(i=>i.onclick=()=>{const d=D.find(x=>String(x.row)===i.dataset.r);if(d)openDotEd(d,null,loadStats)})}
 $('starBtn').onclick=async()=>{hideAfter();const d=await saved(last);d.revisit=true;run('markRevisit',d.row).then(()=>hint('Added to tonight',1500))};
 $('undoBtn').onclick=async()=>{hideAfter();const d=await saved(last);
   run('undoLastDot').then(()=>{S.today.splice(S.today.indexOf(d),1);last=null;drawStrip();hint('Removed',1500)})};
@@ -583,25 +631,49 @@ document.addEventListener('touchstart',e=>{const t=e.touches[0];tx=t.clientX;ty=
   tOk=!e.target.closest('input,textarea,select,.menu,.tsel,.chips')&&!document.querySelector('.ov.on')},{passive:true});
 document.addEventListener('touchend',e=>{if(!tOk)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
   if(Math.abs(dx)<70||Math.abs(dx)<1.6*Math.abs(dy))return;const i=VIEWS.indexOf(cur)+(dx<0?1:-1);if(i>=0&&i<VIEWS.length)show(VIEWS[i])},{passive:true});
-$('docBtn').onclick=()=>{hint('');$('docBtn').textContent='Making it…';run('makeDigestDoc').then(u=>{$('docBtn').textContent='Open as document';window.open(u,'_blank')}).catch(e=>{$('docBtn').textContent='Open as document';alert(e.message)})};
-$('addIn').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){run('addMoment',e.target.value.trim()).then(loadTonight);e.target.value=''}};
+$('docBtn').onclick=printRev;
 
-function loadTonight(){$('moments').innerHTML='<div class="muted">Loading…</div>';
-  run('getTonight').then(T=>{
-    $('moments').innerHTML=T.moments.length?T.moments.map(m=>`<div class="card" data-r="${m.row}">
-      <div>${esc(m.moment)}<span class="pill ${m.source==='Suggested'?'s':''}">${esc(m.source)}</span>${m.today?'':'<span class="pill">'+esc(m.date)+'</span>'}</div>
-      <textarea rows="2" class="w" placeholder="What actually happened? Be specific.">${esc(m.what)}</textarea>
-      <input type="text" class="i" placeholder="If … then …" value="${esc(m.ifthen)}">
-      <label><input type="checkbox" class="c" ${m.replayed?'checked':''}> Replayed as the new self</label></div>`).join('')
-      :'<div class="muted">Nothing yet. Star a dot, or repeated tags will show up here on their own.</div>';
-    document.querySelectorAll('#moments .card').forEach(c=>{const save=()=>run('saveRevision',+c.dataset.r,c.querySelector('.w').value,c.querySelector('.c').checked,c.querySelector('.i').value);
-      c.querySelector('.w').onchange=save;c.querySelector('.i').onchange=save;c.querySelector('.c').onchange=save});
-    $('todayList').innerHTML=T.today.length?T.today.map(d=>`<div class="dot" data-r="${d.row}"><span class="t">${esc(d.time)}</span><span style="color:${color(d.tag)};font-weight:600">${esc(d.tag||'·')}</span><span>${esc([d.activity||d.area,d.note].filter(String).join(' — '))}</span><span class="st">${d.revisit?'★':'☆'}</span></div>`).join(''):'<div class="muted">No dots today.</div>';
-    document.querySelectorAll('#todayList .dot').forEach(r=>r.onclick=()=>run('markRevisit',+r.dataset.r).then(loadTonight));
-    const g=T.digest;
-    $('repeated').innerHTML=g.repeated.length?g.repeated.map(x=>`<div class="rep"><b>×${x.count}</b>${esc(x.note)} <span class="muted">· ${esc(x.tags)} · ${esc(x.areas)}</span></div>`).join(''):'<div class="muted">No repeated notes yet. Once the same words come back, they rise to the top here.</div>';
-    $('bytag').innerHTML=g.byTag.map(t=>`<div class="card"><div><b style="color:${color(t.tag)}">${esc(t.tag)}</b> <span class="muted">${t.count} dots</span></div>${t.notes.length?t.notes.map(n=>`<div class="rep"><span class="muted">${esc(n.when)}</span> ${esc(n.note)}</div>`).join(''):'<div class="muted">No notes yet. Next time it shows up, say a line.</div>'}</div>`).join('')||'<div class="muted">No dots in the last 7 days.</div>';
-  }).catch(e=>$('moments').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+let RV={list:[],i:0,view:'now'};
+document.querySelectorAll('#rvSeg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#rvSeg span').forEach(y=>y.classList.toggle('on',y===x));RV.view=x.dataset.v;loadTonight()});
+const tagIn=t=>S.tags.find(x=>String(t||'').indexOf(x.key)>=0);
+const splitIf=t=>{const m=/^\s*if\s+(.*?)\s+then\s+(.*)$/i.exec(t||'');return m?[m[1],m[2]]:['',t||'']};
+function loadTonight(){if(RV.view==='hist')return loadHistory();$('rvBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getTonight').then(T=>{RV.list=T.moments.filter(m=>!m.replayed||m.today);RV.today=T.today;RV.i=RV.list.findIndex(m=>!m.replayed&&!m.replay);if(RV.i<0)RV.i=RV.list.length;drawRev()})
+    .catch(e=>$('rvBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+function drawRev(){const L=RV.list,i=RV.i;
+  if(i>=L.length){const done=L.filter(m=>m.replay||m.replayed);
+    $('rvBody').innerHTML=`<div class="bcard" style="text-align:center;padding:16px"><div class="mom" style="margin:0">${L.length?'That\'s all for now':'Nothing to revisit yet'}</div>
+      <div class="d" style="margin-top:6px">${L.length?done.length+' of '+L.length+' replayed today.':'Star a dot, or repeated tags will add moments here on their own.'}</div></div>
+      ${L.length?'<button class="link" id="rvAgain" style="color:var(--acc);margin-top:10px">Go through them again</button>':''}
+      <div class="rq">Add a moment</div><div class="addp" style="margin:0"><input id="addIn" placeholder="Something you want to revisit"><button class="btn" id="addGo">Add</button></div>
+      ${RV.today&&RV.today.length?`<div class="rq">From today's dots</div>`+RV.today.slice().reverse().slice(0,8).map(d=>`<div class="hrow" data-r="${d.row}" style="cursor:pointer"><i style="background:${color(d.tag)}"></i><div>${esc(d.time)} · ${esc(d.tag||'No tag')}<div class="it">${esc([d.activity||d.area,d.note].filter(String).join(' — '))}</div></div></div>`).join(''):''}`;
+    if($('rvAgain'))$('rvAgain').onclick=()=>{RV.i=0;drawRev()};
+    const add=()=>{const v=$('addIn').value.trim();if(v)run('addMoment',v).then(loadTonight)};$('addGo').onclick=add;$('addIn').onkeydown=e=>{if(e.key==='Enter')add()};
+    document.querySelectorAll('#rvBody .hrow[data-r]').forEach(r=>r.onclick=()=>run('markRevisit',+r.dataset.r).then(loadTonight));return}
+  const m=L[i],t=tagIn(m.moment),rep=(/×(\d+)/.exec(m.moment)||[])[1],[a,b]=splitIf(m.ifthen);let ans=m.replay||(m.replayed?'Yes':'');
+  $('rvBody').innerHTML=`<div class="muted">Moment ${i+1} of ${L.length}</div><div class="rbar">${L.map((x,k)=>`<span class="${k<=i?'on':''}"></span>`).join('')}</div>
+    <div class="bcard"><div class="d" style="margin:0">${m.today?'Today':esc(fmt(m.date))} · ${esc(m.source)}</div><div class="mom">${esc(m.moment)}</div>
+      ${t?`<div style="margin-top:6px"><span class="pill2" style="background:${t.color}22;color:${t.color}">${esc(t.key)}</span>${rep?` <span class="pill2" style="background:${t.color}22;color:${t.color}">×${rep}</span>`:''}</div>`:''}</div>
+    <div class="rq">1 · Replay it</div><div class="bcard d" style="margin:0">Close your eyes. See it again, as the one who already has it.</div>
+    <div class="rq">2 · Did you replay it as the new self?</div><div class="yn" id="rvAns">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
+    <div class="rq">3 · Next time</div><div class="ifthen"><label><span>If</span><input id="rvIf" value="${esc(a)}" placeholder="it comes up again"></label><label><span>then</span><input id="rvThen" value="${esc(b)}" placeholder="what you'll do instead"></label></div>
+    <div class="rnav"><button class="btn ghost" id="rvSkip">Skip</button><button class="btn" id="rvNext" style="border-color:#8ab4ff88;color:#8ab4ff">${i+1<L.length?'Next moment ›':'Done'}</button></div>`;
+  document.querySelectorAll('#rvAns button').forEach(x=>x.onclick=()=>{ans=x.textContent;document.querySelectorAll('#rvAns button').forEach(y=>y.classList.toggle('on',y===x))});
+  $('rvSkip').onclick=()=>{RV.i++;drawRev()};
+  $('rvNext').onclick=()=>{const f=$('rvIf').value.trim(),th=$('rvThen').value.trim(),it=f||th?('If '+(f||'…')+' then '+(th||'…')):'';
+    m.replay=ans;m.replayed=ans==='Yes';m.ifthen=it;run('saveRevision',m.row,m.what||'',ans==='Yes',it,ans||'').catch(e=>hint(e.message,4000));RV.i++;drawRev()}}
+function loadHistory(){$('rvBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getRevisionHistory',21).then(H=>{RV.hist=H;const by={};H.forEach(m=>(by[m.date]=by[m.date]||[]).push(m));
+    $('rvBody').innerHTML=Object.keys(by).map(d=>`<div class="hday">${esc(new Date(d+'T12:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}))} · ${by[d].length}</div>`+
+      by[d].map(m=>`<div class="hrow"><i style="background:${m.replay==='Yes'?'#8fe3a8':m.replay==='Partly'?'#ffe08a':'#636368'}"></i><div>${esc(m.moment)}${m.ifthen?`<div class="it">${esc(m.ifthen)}</div>`:''}</div></div>`).join('')).join('')
+      ||'<div class="muted" style="text-align:center">No moments in the last three weeks.</div>'}).catch(e=>$('rvBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+function printRev(){const go=L=>{const day=new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
+    const w=window.open('','_blank');if(!w)return hint('Allow pop-ups to print',3000);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Revision · ${esc(day)}</title><style>body{font:14px/1.5 -apple-system,Segoe UI,Inter,sans-serif;color:#1d1d1f;max-width:620px;margin:40px auto;padding:0 24px}
+      h1{font-size:22px;font-weight:600;margin:0}p.s{color:#6e6e73;margin:4px 0 24px}ol{padding-left:20px}li{margin:0 0 16px}.m{font-weight:600}.t{color:#6e6e73;font-size:12px}.i{margin-top:3px}.r{font-size:12px;color:#6e6e73}</style></head><body>
+      <h1>Revision</h1><p class="s">${esc(day)} · ${L.length} moment${L.length===1?'':'s'}</p><ol>${L.map(m=>{const t=tagIn(m.moment);return `<li><div class="m">${esc(m.moment)}</div>${t?`<div class="t">${esc(t.key)}</div>`:''}${m.ifthen?`<div class="i">${esc(m.ifthen)}</div>`:''}<div class="r">${m.replay?'Replayed: '+esc(m.replay):'Not replayed yet'}</div></li>`}).join('')}</ol></body></html>`);
+    w.document.close();setTimeout(()=>w.print(),300)};
+  if(RV.view==='hist'&&RV.hist)go(RV.hist.filter(m=>m.date===RV.hist[0].date));else go(RV.list)}
 
 function applyInit(i){try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
   S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;
