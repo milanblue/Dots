@@ -784,7 +784,7 @@ function getSetup() {
     (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
   });
   const c = t.getRange('I2:J2').getValues()[0];
-  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(),
+  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(), kinds: dotsKinds_(),
     sheet: { name: ss.getName(), url: ss.getUrl() },
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
 }
@@ -819,6 +819,10 @@ function saveArea(oldName, name, goal, date) {
       if (d) dotsReplaceIn_(d.getRange('D2:D'), oldName, name);
       const p = PropertiesService.getUserProperties();
       if (p.getProperty('dotsArea') === oldName) p.setProperty('dotsArea', name);
+      const k = dotsKinds_();
+      if (k[oldName]) { k[name] = k[oldName]; delete k[oldName]; p.setProperty('dotsKinds', JSON.stringify(k)); }
+      const tr = dotsTrees_();
+      if (tr[oldName]) { tr[name] = tr[oldName]; delete tr[oldName]; p.setProperty('dotsTrees', JSON.stringify(tr)); }
     }
   } finally { lock.releaseLock(); }
   dotsAfterSetup_(ss);
@@ -1132,7 +1136,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1257,21 +1261,33 @@ function getGarden() {
   const s = dotsSession_(), live = s.id ? Math.max(0, Math.round(((s.pausedAt || Date.now()) - s.start - s.pausedMs) / 60000)) : 0;
   const liveArea = PropertiesService.getUserProperties().getProperty('dotsArea') || '';
   if (live && A[liveArea]) A[liveArea].water[nowWeek] += live;
+  const kinds = dotsKinds_(), trees = dotsTrees_();
+  let treesDirty = false;
   const out = areas.map(a => {
     const x = A[a];
     const drink = x.water.map(() => 0);
     Object.keys(x.dayTags).forEach(d => { const w = Math.floor(dayN(d) / 7); if (w >= 0 && w <= nowWeek) drink[w] += dotsDrink_(x.dayTags[d]); });
     const g = x.water.map((m, i) => Math.max(0, Math.min(1, (m - drink[i]) / GARDEN.fullWeek)));
-    const total = g.reduce((p, q) => p + q, 0);
-    const stage = Math.min(6, Math.floor(total / GARDEN.weeksPerStage));
-    return { name: a, water: x.water, weeds: x.weeds, drink, growth: g, total: Math.round(total * 100) / 100, stage,
-      stageName: GARDEN.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % GARDEN.weeksPerStage) / GARDEN.weeksPerStage) * 100) / 100,
+    const kind = DOTS_KINDS[kinds[a]] ? kinds[a] : 'flower', K = DOTS_KINDS[kind];
+    let total = g.reduce((p, q) => p + q, 0);
+    if (kind === 'tree') {                                   // a tree keeps last cycle's growth
+      const r = trees[a] || { cycle: start, base: 0, last: 0 };
+      if (r.cycle !== start) { r.base = (r.base || 0) + (r.last || 0); r.cycle = start; }
+      if (r.last !== total) { r.last = total; treesDirty = true; }
+      trees[a] = r;
+      total += r.base || 0;
+    }
+    const per = GARDEN.weeksPerStage * K.per;
+    const stage = Math.min(6, Math.floor(total / per));
+    return { name: a, kind, water: x.water, weeds: x.weeds, drink, growth: g, total: Math.round(total * 100) / 100, stage,
+      stageName: K.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % per) / per) * 100) / 100,
       todayWeeds: x.todayWeeds, weekTags: x.weekTags,
       weedTags: Object.keys(Object.assign({}, x.last7, x.prev7)).map(t => {
         const now = x.last7[t] || 0, prev = x.prev7[t] || 0;
         return { tag: t, now, prev, state: dotsWeedState_(now, prev), lastSeen: x.lastSeen[t] || '' };
       }) };
   });
+  if (treesDirty) PropertiesService.getUserProperties().setProperty('dotsTrees', JSON.stringify(trees));
   return { week: nowWeek + 1, weeks, start, areas: out, rule: GARDEN };
 }
 
@@ -1304,6 +1320,31 @@ function dotsWeedState_(now, prev) {
 
 // ---------- today ----------
 // Today's growth = (minutes watered today − 10 min per weed today) ÷ the daily goal. One goal for the whole day.
+
+// ---------- goal plants ----------
+// Each area is a flower (short goal), sunflower (medium, needs twice the water) or apple tree
+// (long, grows three times slower and keeps its growth from one cycle to the next).
+const DOTS_KINDS = {
+  flower: { per: 1, names: ['seed', 'sprout', 'seedling', 'leafy', 'budding', 'bloom', 'full bloom'] },
+  sunflower: { per: 2, names: ['seed', 'sprout', 'stalk', 'tall', 'head', 'opening', 'sunflower'] },
+  tree: { per: 3, names: ['seed', 'sprout', 'sapling', 'young tree', 'leafy', 'blossom', 'fruit'] }
+};
+
+function dotsTrees_() {
+  try { return JSON.parse(PropertiesService.getUserProperties().getProperty('dotsTrees') || '{}'); } catch (e) { return {}; }
+}
+
+function dotsKinds_() {
+  try { return JSON.parse(PropertiesService.getUserProperties().getProperty('dotsKinds') || '{}'); } catch (e) { return {}; }
+}
+
+function saveAreaKind(area, kind) {
+  if (!DOTS_KINDS[kind]) throw new Error('Unknown plant.');
+  const k = dotsKinds_();
+  k[String(area)] = kind;
+  PropertiesService.getUserProperties().setProperty('dotsKinds', JSON.stringify(k));
+  return k;
+}
 
 function dotsMinSession_() {
   const v = PropertiesService.getUserProperties().getProperty('dotsMinSession');

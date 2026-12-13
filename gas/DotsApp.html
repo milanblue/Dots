@@ -242,6 +242,12 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.kpick{display:flex;gap:6px}.kpick button{flex:1;border-radius:14px;padding:8px 4px;background:transparent;border:.5px solid var(--line);color:var(--tx);font:inherit;cursor:pointer}.kpick button.on{background:var(--card);border:1px solid var(--acc)}
+.kpick b{display:block;font-size:12px;font-weight:500;margin-top:2px}.kpick span{display:block;font-size:9.5px;color:var(--sub);line-height:1.25;margin-top:2px}
+.mhero{margin-top:8px}.mtitle{text-align:center;font-family:var(--serif);font-size:20px;margin-top:4px}.msub{text-align:center;font-size:12px;color:var(--sub);margin-top:2px}
+.mstrip{display:flex;margin-top:12px;border-top:.5px solid var(--line);padding-top:8px}.mst{flex:1;text-align:center;opacity:.42}.mst.on{opacity:1}.mst span{display:block;font-size:10px;color:var(--sub)}.mst.on span{color:var(--tx);font-weight:600}
+.mnote{font-size:12.5px;margin-top:10px;color:var(--sub)}.mnote b{color:var(--tx);font-weight:500}.nchips{margin-top:6px}.nch{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;background:var(--chip);font-size:11.5px;margin:0 4px 4px 0}
+.mfoot{font-size:11px;color:var(--sub);margin-top:8px;padding-top:8px;border-top:.5px solid var(--line)}
 .dl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:.5px solid var(--line);font-size:14px}.dl:last-child{border-bottom:0;padding-bottom:2px}.dl:first-child{padding-top:2px}
 .dl .ic{width:20px;display:flex;justify-content:center;color:var(--accTx)}.dl .tx{flex:1}.dl .tx em{display:block;font-style:normal;font-size:11px;color:var(--sub)}.dl b{font-family:var(--serif);font-weight:400;font-size:19px}
 .dlab{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}
@@ -456,12 +462,80 @@ function weedSVG(x,y,c,s=1){return [[-3,9],[-1,13],[1,11],[3,8]].map(([dx,h])=>`
 const weedIcon=c=>`<svg width="16" height="16" viewBox="0 0 20 20">${weedSVG(10,17,c,1.1)}</svg>`;
 const dropIcon=c=>`<svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="${c}"/></svg>`;
 const gArea=a=>((S.garden||{}).areas||[]).find(x=>x.name===a);
-function drawGarden(){const a=$('area').value,g=gArea(a),stage=g?g.stage:0,W=240,H=176;
+// ---------- goal plants: flower, sunflower, apple tree ----------
+function leafP(x,y,ang,l,w){const r=ang*Math.PI/180,ex=x+Math.cos(r)*l,ey=y-Math.sin(r)*l,nx=-Math.sin(r)*w,ny=-Math.cos(r)*w,mx=x+(ex-x)*.45,my=y+(ey-y)*.45;
+  return `M${x.toFixed(1)} ${y.toFixed(1)}Q${(mx+nx).toFixed(1)} ${(my+ny).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}Q${(mx-nx).toFixed(1)} ${(my-ny).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}Z`}
+function sunflowerSVG(st,x,y,s){const P={leaf:CSSV('--leaf'),leaf2:CSSV('--leaf2'),stem:CSSV('--stem')};
+  if(st<=0)return plantSVG(0,x,y,s);
+  const H=[0,10,22,36,50,62,74][st]*s;let o=`<path d="M${x} ${y} q${2*s} ${-H*.5} 0 ${-H}" stroke="${P.stem}" stroke-width="${2.2*s}" fill="none" stroke-linecap="round"/>`;
+  for(let k=0;k<Math.min(st,4);k++){const yy=y-H*(.25+k*.2),L=(9+3*(st>3))*s;o+=`<path d="${leafP(x,yy,150-k*6,L,4*s)}" fill="${k%2?P.leaf:P.leaf2}"/><path d="${leafP(x,yy-3*s,30+k*6,L,4*s)}" fill="${P.leaf}"/>`}
+  const tx=x,ty=y-H;
+  if(st===4)o+=`<circle cx="${tx}" cy="${ty}" r="${4*s}" fill="${P.leaf}"/>`;
+  if(st>=5){const R=(st===5?7:10)*s,n=st===6?12:9;
+    for(let k=0;k<n;k++){const a=k*2*Math.PI/n,px=tx+Math.cos(a)*R,py=ty+Math.sin(a)*R;o+=`<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="${(st===6?3.2:2.4)*s}" ry="${(st===6?1.6:1.3)*s}" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${px.toFixed(1)} ${py.toFixed(1)})" fill="#F2C14E"/>`}
+    o+=`<circle cx="${tx}" cy="${ty}" r="${(R*.62).toFixed(1)}" fill="#7A5230"/>`}
+  return o}
+function treeSVG(st,x,y,s){const P={leaf:CSSV('--leaf'),leaf2:CSSV('--leaf2')},trunk=DARK?'#A88A6C':'#8A6A4F';
+  if(st<=1)return plantSVG(st,x,y,s);
+  const H=[0,0,26,40,54,60,62][st]*s,tw=[0,0,1.6,3,4.5,5,5][st]*s;
+  let o=`<path d="M${x-tw/2} ${y} L${x-tw/3} ${y-H*.55} L${x+tw/3} ${y-H*.55} L${x+tw/2} ${y}Z" fill="${trunk}"/>`;
+  if(st>=3)o+=`<path d="M${x} ${y-H*.45} l${-8*s} ${-9*s} M${x} ${y-H*.5} l${8*s} ${-10*s}" stroke="${trunk}" stroke-width="${1.6*s}" stroke-linecap="round"/>`;
+  const cy=y-H*.75,R=[0,0,7,13,19,20,20][st]*s;
+  [[0,-R*.35,R*.75],[-R*.55,0,R*.62],[R*.55,0,R*.62],[-R*.2,R*.25,R*.6],[R*.25,R*.25,R*.55]].slice(0,st===2?2:5).forEach(([dx,dy,r],i)=>{o+=`<circle cx="${(x+dx).toFixed(1)}" cy="${(cy+dy).toFixed(1)}" r="${r.toFixed(1)}" fill="${i%2?P.leaf:P.leaf2}"/>`});
+  const pts=[[-9,-9],[6,-12],[-13,3],[11,2],[-3,-2],[3,9],[-7,9],[13,-6],[0,-16]];
+  if(st===5)pts.forEach(([a,b])=>{o+=`<circle cx="${(x+a*s).toFixed(1)}" cy="${(cy+b*s).toFixed(1)}" r="${1.6*s}" fill="#F4C7CF"/><circle cx="${(x+a*s).toFixed(1)}" cy="${(cy+b*s).toFixed(1)}" r="${.6*s}" fill="#fff"/>`});
+  if(st===6)pts.slice(0,7).forEach(([a,b])=>{o+=`<circle cx="${(x+a*s).toFixed(1)}" cy="${(cy+b*s).toFixed(1)}" r="${2.4*s}" fill="#D9534F"/>`});
+  return o}
+function kindSVG(kind,st,x,y,s,bloom){return kind==='sunflower'?sunflowerSVG(st,x,y,s):kind==='tree'?treeSVG(st,x,y,s):plantSVG(st,x,y,s,bloom)}
+const KIND_NAME={flower:'flower',sunflower:'sunflower',tree:'apple tree'};
+const kindOf=a=>{const g=gArea(a);return (g&&g.kind)||((S.kinds||{})[a])||'flower'};
+
+// ---------- today's mood plant (soft style) ----------
+const MOODS=['thirsty','content','happy','blooming'];
+function moodItems(kind,m){const C=(cx,cy,r)=>`M${cx-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`,E=(cx,cy,rx,ry)=>`M${cx-rx} ${cy}a${rx} ${ry} 0 1 0 ${2*rx} 0a${rx} ${ry} 0 1 0 ${-2*rx} 0Z`,
+  star=(x,y,r)=>`M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z`,o=[],P=(r,d,t)=>o.push([r,d,t||'']);
+  if(kind==='tree'){P('trunk','M46.5 93C48 84 48.6 72 48.6 62L51.4 62C51.4 72 52 84 53.5 93Z');P('trunkL','M49.4 70C46 66 43 64 40 61M50.6 67C54 63 57 61 60 58');const cy=46;
+    if(m===0){[[42,50,9],[57,47,9.5],[50,40,9]].forEach(([x,y,r])=>P('dry2',C(x,y,r)));P('dry2',leafP(66,74,-30,5,2));P('dry2',leafP(32,82,200,5,2));return o}
+    [[50,cy-10,13],[38,cy-2,11],[62,cy-2,11],[43,cy+8,10],[57,cy+8,10],[50,cy+1,11]].forEach(([x,y,r],i)=>P(i%2?'can':'can2',C(x,y,r)));
+    const pts=[[42,cy-8],[58,cy-12],[36,cy+4],[64,cy+2],[50,cy+12]];
+    if(m===2){pts.slice(0,4).forEach(([x,y])=>{P('blossom',C(x,y,2.4));P('bcen',C(x,y,.8))});P('spark',star(27,cy-14,2));P('spark',star(74,cy-18,1.8))}
+    if(m===3){pts.forEach(([x,y])=>{P('fruit',C(x,y+1,3.1));P('stalk',`M${x} ${y-2}l.7 -2`);P('shine',C(x-1,y,.8))});P('spark',star(25,cy-12,2.4));P('spark',star(76,cy-18,2));P('spark',star(77,cy+14,1.6))}
+    return o}
+  if(kind==='sunflower'){
+    if(m===0){P('stemD','M50 94C50 72 52 52 62 44C67 41 70 44 69 49');[[80,210],[80,-30],[64,215],[64,-35]].forEach(([y,a])=>P('dry2',leafP(50,y,a,15,6)));for(let k=0;k<7;k++)P('petalD',E(69,55,1.6,4),`rotate(${-60+k*20} 69 51)`);P('discD',E(69,52,6,3.6),'rotate(20 69 52)');return o}
+    const top={1:30,2:27,3:25}[m];P('stemT',`M50 94C49 76 51 52 50 ${top+6}`);
+    [0,1,2].forEach(k=>{const y=[82,66,52][k],sp=30+k*4;P('leaf2',leafP(50,y,180-sp,16-k*2,7-k));P('leaf',leafP(50,y-2,sp,16-k*2,7-k))});
+    if(m===1){for(let k=0;k<8;k++)P('leaf',E(50,top-5,1.8,4.2),`rotate(${k*45} 50 ${top})`);P('bud',C(50,top,5.2))}
+    if(m===2){for(let k=0;k<12;k++)P('sun',E(50,top-8.4,2,4.4),`rotate(${k*30} 50 ${top})`);P('disc',C(50,top,5.6));P('spark',star(34,top-6,2));P('spark',star(66,top-12,1.8))}
+    if(m===3){for(let k=0;k<16;k++)P('sun',E(50,top-11.5,2.5,5.6),`rotate(${k*22.5} 50 ${top})`);P('disc',C(50,top,7));for(let k=0;k<7;k++)P('seed',C(50+Math.cos(k*.9)*3.4,top+Math.sin(k*.9)*3.4,.7));P('spark',star(30,top-10,2.4));P('spark',star(71,top-15,2));P('spark',star(72,top+10,1.6))}
+    return o}
+  if(m===0){P('stemD','M50 92C50 74 51 58 60 50C64 47 67 49 67 53');[[80,205],[80,-25],[67,215],[67,-35]].forEach(([y,a])=>P('dry2',leafP(50+(92-y)*.02,y,a,13,4.5)));P('budD',E(67,58,3.2,5),'rotate(-15 67 58)');return o}
+  const top={1:40,2:36,3:33}[m],sp={1:25,2:32,3:36}[m];P('stem',`M50 92C49 78 51 60 50 ${top}`);
+  [[80,0],[66,1]].forEach(([y,k])=>{P('leaf2',leafP(50,y,180-sp-k*6,14-k,5));P('leaf',leafP(50,y-2,sp+k*6,14-k,5))});
+  if(m===1){P('leaf',leafP(50,top+4,120,5,2));P('leaf',leafP(50,top+4,60,5,2));P('bud',E(50,top-3,3.6,6))}
+  if(m===2){[-28,28,0].forEach(a=>P('petal',E(50,top-5,3.8,7.2),`rotate(${a} 50 ${top+1})`));P('leaf',leafP(50,top+2,125,5,2));P('leaf',leafP(50,top+2,55,5,2));P('spark',star(36,top-4,2.2));P('spark',star(64,top-10,1.8))}
+  if(m===3){const cy=top-5;for(let k=0;k<6;k++)P('petal',E(50,cy-6.5,3.9,6.4),`rotate(${k*60} 50 ${cy})`);P('center',C(50,cy,3.6));P('spark',star(33,cy-6,2.4));P('spark',star(68,cy-12,2));P('spark',star(70,cy+8,1.6))}
+  return o}
+let moodUid=0;
+function moodSVG(kind,m,size){
+  const L=DARK?{leaf:'#8CC895',leaf2:'#B1DCAB',stem:'#73AD80',petal:'#F4AFA3',center:'#F6D27A',bud:'#9CCF97',sun:'#F6C85A',disc:'#8A6040',seed:'#D9B07A',trunk:'#B08F70',can:'#8CC895',can2:'#ADD8A6',blossom:'#F9D3DA',bcen:'#EE9AAB',fruit:'#E8645E',stalk:'#9C7A55',shine:'#fff',spark:'#F2C57A',dry:'#8E907A',dry2:'#A3A48C',budD:'#A8A08A',discD:'#8D7A62',petalD:'#BFAF7C',ink:'#DDE7E2'}
+    :{leaf:'#6F9C6E',leaf2:'#94BA88',stem:'#5F8A5E',petal:'#EBA19B',center:'#F2CC72',bud:'#7FA97A',sun:'#F2BE45',disc:'#7A5230',seed:'#C9A06A',trunk:'#8C6A4E',can:'#7DAA78',can2:'#9CC290',blossom:'#F7C9D1',bcen:'#E58FA0',fruit:'#D9534F',stalk:'#6E4B2A',shine:'#fff',spark:'#E5B85C',dry:'#C4BA92',dry2:'#D3C9A4',budD:'#CFC39E',discD:'#9C8566',petalD:'#D9C27E',ink:'#3E4A3C'};
+  const role={stemD:'dry',stemT:'stem',trunkL:'trunk'},SW={stem:3,stemT:4.2,stemD:3,trunkL:2.2,stalk:1},GR=['leaf','leaf2','can','can2','petal','sun','fruit','bud','dry2'];
+  const sh=(h,f)=>{const n=parseInt(h.slice(1),16),c=[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*f))));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')};
+  let defs='',o=`<ellipse cx="50" cy="93" rx="${kind==='tree'?24:20}" ry="2.6" fill="${L.ink}" opacity=".08"/>`;
+  moodItems(kind,m).forEach(([r,d,t])=>{let c=L[role[r]||r]||L.leaf;const tr=t?` transform="${t}"`:'';
+    if(SW[r]){o+=`<path d="${d}"${tr} stroke="${c}" stroke-width="${SW[r]}" fill="none" stroke-linecap="round"/>`;return}
+    if(GR.includes(r)){const id='mg'+(++moodUid);defs+=`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sh(c,1.08)}"/><stop offset="1" stop-color="${sh(c,.9)}"/></linearGradient>`;c=`url(#${id})`}
+    o+=`<path d="${d}"${tr} fill="${c}"/>`});
+  if(m===0&&kind!=='tree')o=`<g transform="translate(-8 0)">${o}</g>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 14 100 86" style="display:block;margin:0 auto"><defs>${defs}</defs>${o}</svg>`}
+
+function drawGarden(){const a=$('area').value,g=gArea(a),stage=g?g.stage:0,W=240,H=176,kind=kindOf(a);
   let weeds='';weedsFor(g).slice(0,8).forEach((w,i)=>{weeds+=weedPlantSVG(W/2+SPOTS[i]*.95,H-14,weedH(w),color(w.tag),w.state)});
   const ground=`<path d="M0 ${H-14} Q${W*.3} ${H-24} ${W*.55} ${H-15} T${W} ${H-16} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
   const sun=`<circle cx="${W/2}" cy="58" r="40" fill="${CSSV('--sun')}" opacity=".55"/>`;
-  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${(S.boost&&S.boost.yesterday)?`<circle cx="${W/2}" cy="64" r="56" fill="${CSSV('--accTx')}" opacity=".12"/>`+[[W/2-42,44,9],[W/2+40,36,7],[W/2+30,86,8],[W/2-36,94,6]].map(([x,y,z])=>`<text x="${x}" y="${y}" font-size="${z}" fill="${CSSV('--accTx')}" opacity=".75">✦</text>`).join(''):''}${stage<6?`<g class="ghost" opacity=".35">${plantSVG(6,W/2,H-12,2.05)}</g>`:''}${plantSVG(stage,W/2,H-12,2.05)}${weeds}</svg>`;drawToday();
-  const G=S.garden||{};$('gcap').textContent=a?(a+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')+((S.boost&&S.boost.yesterday)?' · boosted':'')):'';
+  $('gscene').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${sun}${ground}${(S.boost&&S.boost.yesterday)?`<circle cx="${W/2}" cy="64" r="56" fill="${CSSV('--accTx')}" opacity=".12"/>`+[[W/2-42,44,9],[W/2+40,36,7],[W/2+30,86,8],[W/2-36,94,6]].map(([x,y,z])=>`<text x="${x}" y="${y}" font-size="${z}" fill="${CSSV('--accTx')}" opacity=".75">✦</text>`).join(''):''}${stage<6?`<g class="ghost" opacity=".35">${kindSVG(kind,6,W/2,H-12,2.05)}</g>`:''}${kindSVG(kind,stage,W/2,H-12,2.05)}${weeds}</svg>`;drawToday();
+  const G=S.garden||{};$('gcap').textContent=a?(a+(kind!=='flower'?' · '+KIND_NAME[kind]:'')+' · week '+(G.week||1)+' of '+(G.weeks||12)+' · '+(g?g.stageName:'seed')+((S.boost&&S.boost.yesterday)?' · boosted':'')):'';
   document.querySelectorAll('#grid .wd').forEach(b=>{const w=((g&&g.weedTags)||[]).find(x=>x.tag===b.dataset.k),el=b.querySelector('em');
     if(el)el.textContent=w&&w.state!=='gone'?(w.state+' · '+w.now):'';
     const rv=b.querySelector('.rv'),on=!!(S.boost&&(S.boost.revisedTags||[]).indexOf(b.dataset.k)>=0);
@@ -494,23 +568,19 @@ const fmtM=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?' '+Stri
 function drawToday(){if(!S.day||!$('today'))return;const R=S.day.rule||{fullBloom:85,lush:95},goal=S.day.goal||120,s=S.session||{};
   const live=s.id?Math.max(0,((s.pausedAt||Date.now())-s.start-s.pausedMs)/60000):0,water=(S.day.water||0)+live;
   const tags=S.today.slice().sort((a,b)=>a.ts-b.ts).map(d=>d.tag),D=drinkOf(tags),clean=Math.max(0,water-D.total),pct=Math.round(clean/goal*100);
-  const stage=pct>=R.fullBloom?6:pct>=70?5:pct>=55?4:pct>=35?3:pct>=15?2:pct>0?1:0,W=240,H=118,fx=92,wx=176,maxW=70;
-  let lush='';if(pct>=R.lush){[[-14,48],[14,58],[-8,70]].forEach(([dx,dy])=>{for(let a=0;a<5;a++){const g=a*72*Math.PI/180;lush+=`<circle cx="${(fx+dx+Math.cos(g)*4).toFixed(1)}" cy="${(H-12-dy+Math.sin(g)*4).toFixed(1)}" r="3" fill="${CSSV('--bloom')}" opacity=".85"/>`}lush+=`<circle cx="${fx+dx}" cy="${H-12-dy}" r="2.4" fill="#F4D58D"/>`})}
-  const top=Object.entries(D.count).sort((a,b)=>b[1]-a[1])[0],wh=Math.min(1,D.total/goal)*maxW,tagC=top&&top[0]!=='(no name)'?color(top[0]):CSSV('--mut');
-  let roots='';if(top&&top[1]>1)for(let k=0;k<Math.min(top[1],6);k++)roots+=`<path d="M${wx} ${H-11} q${(k%2?1:-1)*(4+k*2)} ${4+k*2} ${(k%2?1:-1)*(2+k*3)} ${8+k*3}" stroke="${tagC}" stroke-width="1" fill="none" opacity=".55"/>`;
-  let spread='';for(let k=0;k<Math.max(0,D.kinds-2);k++)spread+=weedSVG(wx+22+k*12,H-12,CSSV('--mut'),.7);
-  const svg=`<svg viewBox="0 0 ${W} ${H}" width="100%"><path d="M0 ${H-11} H${W}" stroke="${CSSV('--line')}"/>
-    <g class="ghost">${plantSVG(6,fx,H-12,1.55)}${weedPlantSVG(wx,H-12,maxW,'#000','growing')}</g>
-    ${plantSVG(stage,fx,H-12,1.55)}${lush}${D.total?weedPlantSVG(wx,H-12,Math.max(8,wh),tagC,'growing'):''}${roots}${spread}
-    <text x="${fx}" y="${H-1}" text-anchor="middle" font-size="8" fill="${CSSV('--sub')}">your flower</text><text x="${wx}" y="${H-1}" text-anchor="middle" font-size="8" fill="${CSSV('--sub')}">weeds</text></svg>`;
-  const need=Math.max(0,Math.ceil(R.fullBloom/100*goal-clean)),st=S.day.streak||0;
-  const msg=pct>=R.lush?`Lush bloom today.`:pct>=R.fullBloom?`Full bloom today.`:`${need} more clean minutes to full bloom.`;
-  const why=[];if(top&&top[1]>1&&top[0]!=='(no name)')why.push(`${esc(top[0])} ×${top[1]} has deep roots`);if(D.kinds>2)why.push(`${D.kinds} kinds are spreading`);
+  const m=pct>=R.fullBloom?3:pct>=50?2:pct>=20?1:0,kind=kindOf($('area').value),kn=KIND_NAME[kind],st=S.day.streak||0;
+  const need=Math.max(1,Math.ceil(R.fullBloom/100*goal-clean)),mood=pct>=R.lush?'in lush bloom':MOODS[m];
+  const sub=m===3?(st>1?`Bloom streak: ${st} days.`:'Full bloom today.'):!water?'Start watering when you\'re ready.':`About ${need} more focused minute${need===1?'':'s'} and it blooms.`;
+  const strip=MOODS.map((x,k)=>`<div class="mst${k===m?' on':''}">${moodSVG(kind,k,40)}<span>${x}</span></div>`).join('');
+  const cnt={};tags.forEach(t=>{t=t||'No name';cnt[t]=(cnt[t]||0)+1});
+  const chips=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<span class="nch">${weedIcon(t==='No name'?CSSV('--mut'):color(t)).replace('width="16" height="16"','width="12" height="12"')}${esc(t)} ×${n}</span>`).join('');
   const B=S.boost||{},boostHtml=B.yesterday?`<div class="boostb">✦ Boosted by last night's revision</div><div class="ft" style="margin-top:6px">You revised ${B.moments} moment${B.moments===1?'':'s'}${B.plans?` and wrote ${B.plans} if-then plan${B.plans===1?'':'s'}`:''}.${B.lift!=null?` Days after revision average <b style="color:var(--tx)">${B.lift>=0?'+':''}${B.lift}%</b>.`:''}</div>`:'';
-  $('today').innerHTML=`<div class="hd"><span>Today's growth</span><b>${pct}%</b></div>${boostHtml}${svg}
-    <div class="br"><span>💧 Flower watered</span><span>${fmtM(water)} <em>of ${fmtM(goal)}</em></span></div><div class="bar"><i style="width:${Math.min(100,water/goal*100)}%;background:var(--acc)"></i></div>
-    <div class="br"><span>Weeds drank</span><span>${fmtM(D.total)} <em>· ${tags.length} weed${tags.length===1?'':'s'}</em></span></div><div class="bar"><i style="width:${Math.min(100,D.total/goal*100)}%;background:#C9A46B"></i></div>
-    <div class="ft">${msg}${why.length?' '+why.join(', ')+'.':''}${st?` Bloom streak: ${st} day${st===1?'':'s'}.`:''}</div>`}
+  $('today').innerHTML=`<div class="hd"><span>Today</span><b style="font-family:var(--serif);font-weight:400;font-size:16px">${MOODS[m]} · ${pct}%</b></div>${boostHtml}
+    <div class="mhero">${moodSVG(kind,m,150)}</div>
+    <div class="mtitle">Your ${kn} is ${mood}</div><div class="msub">${sub}</div>
+    <div class="mstrip">${strip}</div>
+    <div class="mnote"><b>${tags.length} noticed</b> · ${tags.length?'each one is you waking up':'tap a weed when you catch one'}</div>${chips?`<div class="nchips">${chips}</div>`:''}
+    <div class="mfoot">💧 ${fmtM(water)} watered of ${fmtM(goal)}${D.total?` · weeds drank ${fmtM(D.total)}`:''}</div>`}
 
 // ---------- what I'm doing ----------
 function setAct(v){$('act').value=v||'';$('actBtn').textContent=v||'None';$('actBtn').classList.toggle('empty',!v);drawActNote()}
@@ -589,9 +659,9 @@ const BLOOMS=['#E9A6A0','#F2C27A','#B9B4F0','#9FD3C7','#F0B3C6','#C7B8E8','#F4D5
 function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
   run('getGarden').then(G=>{S.garden=G;drawGarden();
     const W=300,H=150,n=G.areas.length||1;
-    const bed=G.areas.map((a,i)=>{const x=20+(W-40)*(n===1?.5:i/(n-1));return plantSVG(a.stage,x,H-22,1.25,BLOOMS[i%BLOOMS.length])+a.todayWeeds.slice(0,3).map((t,k)=>weedSVG(x+(k%2?14:-14)+k,H-21,t?color(t):CSSV('--mut'),.8)).join('')+`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="${CSSV('--sub')}">${esc(a.name.split(' ')[0])}</text>`}).join('');
+    const bed=G.areas.map((a,i)=>{const x=20+(W-40)*(n===1?.5:i/(n-1));return kindSVG(a.kind,a.stage,x,H-22,1.25,BLOOMS[i%BLOOMS.length])+a.todayWeeds.slice(0,3).map((t,k)=>weedSVG(x+(k%2?14:-14)+k,H-21,t?color(t):CSSV('--mut'),.8)).join('')+`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="${CSSV('--sub')}">${esc(a.name.split(' ')[0])}</text>`}).join('');
     const ground=`<path d="M0 ${H-24} Q${W*.3} ${H-32} ${W*.55} ${H-25} T${W} ${H-26} V${H-14} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
-    const rows=G.areas.map((a,i)=>`<div class="grow-row" data-i="${i}" style="cursor:pointer"><svg width="30" height="40" viewBox="0 0 30 40">${plantSVG(a.stage,15,38,.62,BLOOMS[i%BLOOMS.length])}</svg><div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="bar"><i style="width:${Math.min(100,a.total/12*100).toFixed(0)}%"></i></div></div><span class="st">${esc(a.stageName)}</span></div>`).join('');
+    const rows=G.areas.map((a,i)=>`<div class="grow-row" data-i="${i}" style="cursor:pointer"><svg width="30" height="40" viewBox="0 0 30 40" style="overflow:visible">${kindSVG(a.kind,a.stage,15,38,.55,BLOOMS[i%BLOOMS.length])}</svg><div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}<em style="font-style:normal;font-size:10.5px;color:var(--sub)"> · ${KIND_NAME[a.kind]||'flower'}</em></div><div class="bar"><i style="width:${Math.min(100,a.total/(12*({sunflower:2,tree:3}[a.kind]||1))*100).toFixed(0)}%"></i></div></div><span class="st">${esc(a.stageName)}</span></div>`).join('');
     const wk=[];G.areas.forEach(a=>a.weeds.forEach((v,i)=>{wk[i]=(wk[i]||0)+v}));const mx=Math.max(1,...wk),last=wk[wk.length-1]||0,prev=wk.length>1?wk[wk.length-2]:null;
     const bars=wk.map((v,i)=>`<div><i class="${i===wk.length-1?'now':''}" style="height:${Math.max(3,v/mx*70)}px"></i><span>W${i+1}</span></div>`).join('');
     const water=G.areas.reduce((p,a)=>p+(a.water[a.water.length-1]||0),0);
@@ -600,14 +670,14 @@ function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-alig
       <div class="card"><div class="k">Weeds this week</div><div class="v" style="font-family:var(--serif)">${last}${prev!=null?` <span style="font-size:12px;color:var(--accTx)">${last<prev?'↓ '+(prev-last):last>prev?'↑ '+(last-prev):'='}</span>`:''}</div></div></div>
       <div class="sec">Weeds by week</div><div class="wbars">${bars}</div>
       <div id="lapse"></div>
-      <div class="muted" style="margin-top:12px">Tap an area to see its cycle so far. Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth, and every two full weeks the plant grows a stage. Each pattern is one weed: it grows when it shows up more than the week before, wilts when it shows up less, dries out when it's down to once or twice, and is gone after 7 days without it.</div>`;
+      <div class="muted" style="margin-top:12px">Tap an area to see its cycle so far. Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth. A flower grows a stage every two full weeks, a sunflower every four, and an apple tree every six, and a tree keeps its growth into the next cycle. Each pattern is one weed: it grows when it shows up more than the week before, wilts when it shows up less, dries out when it's down to once or twice, and is gone after 7 days without it.</div>`;
     document.querySelectorAll('#growBody .grow-row').forEach(r=>r.onclick=()=>showLapse(G,+r.dataset.i))})
   .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 
 function showLapse(G,i){const a=G.areas[i];if(!a)return;let cum=0;
-  const frames=a.growth.map((gw,w)=>{cum+=gw;const st=Math.min(6,Math.floor(cum/2)),T=a.weekTags[w]||{},P=a.weekTags[w-1]||{};
+  const frames=a.growth.map((gw,w)=>{cum+=gw;const st=Math.min(6,Math.floor(cum/(2*({sunflower:2,tree:3}[a.kind]||1)))),T=a.weekTags[w]||{},P=a.weekTags[w-1]||{};
     const ws=Object.keys(Object.assign({},T,P)).map(t=>({tag:t,now:T[t]||0,prev:P[t]||0})).map(x=>Object.assign(x,{state:weedState(x.now,x.prev)})).filter(x=>x.state!=='gone'&&S.tags.some(t=>t.key===x.tag)).sort((p,q)=>q.now-p.now);
-    const W=160,H=120;let o=`<path d="M0 ${H-12} Q${W*.3} ${H-20} ${W*.55} ${H-13} T${W} ${H-14} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`+plantSVG(st,W/2,H-10,1.3,BLOOMS[i%BLOOMS.length]);
+    const W=160,H=120;let o=`<path d="M0 ${H-12} Q${W*.3} ${H-20} ${W*.55} ${H-13} T${W} ${H-14} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`+kindSVG(a.kind,st,W/2,H-10,1.3,BLOOMS[i%BLOOMS.length]);
     ws.slice(0,6).forEach((x,k)=>{o+=weedPlantSVG(W/2+SPOTS[k]*.6,H-11,weedH(x)*.75,color(x.tag),x.state)});
     return `<div style="text-align:center"><div style="border-radius:12px;background:var(--card);border:.5px solid var(--line);overflow:hidden"><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${o}</svg></div><div class="muted" style="font-size:10px;margin-top:3px">W${w+1}${w===a.growth.length-1?' · now':''}</div></div>`});
   $('lapse').innerHTML=`<div class="sec">${esc(a.name)} · the cycle so far</div><div style="display:grid;grid-template-columns:repeat(${frames.length>4?3:2},1fr);gap:8px">${frames.join('')}</div>`;
@@ -693,6 +763,7 @@ function drawSetup(){
     return `<div class="acard open" id="openCard"><label class="fld big"><small>Area</small><input id="aN" value="${esc(a.name)}" placeholder="Name this area"></label>
       <label class="fld"><small>Goal</small><input id="aG" value="${esc(a.goal)}" placeholder="One goal for this area"></label>
       <label class="fld"><small>Goal date · optional</small><input type="date" id="aD" value="${a.date}"></label>
+      ${a.fresh?'':`<div class="sec2" style="margin:12px 0 6px">What kind of goal is this?</div><div class="kpick">${[['flower','Flower','short · this cycle'],['sunflower','Sunflower','medium · twice the water'],['tree','Apple tree','long · grows across cycles']].map(([k,n,sb])=>`<button data-kind="${k}" class="${((U.kinds||{})[a.name]||'flower')===k?'on':''}">${moodSVG(k,3,40)}<b>${n}</b><span>${sb}</span></button>`).join('')}</div>`}
       ${a.fresh?'<div class="muted" style="margin-top:8px">Name it to save it. Then you can add quick picks.</div>':`<div class="sec2" style="margin:12px 0 0">Quick picks · tap a tag</div>
       <div class="tsel">${U.tags.map(t=>`<button data-t="${esc(t.key)}" style="${t.key===selT?`background:${t.color}44;color:${t.color};box-shadow:0 0 0 1px ${t.color}`:''}">${esc(t.short)}</button>`).join('')}</div>
       ${tk?`<div style="font-size:12px;color:${col}">${esc(tk.key)} · in ${esc(a.name)}</div>
@@ -740,6 +811,8 @@ function wireSetup(){document.querySelectorAll('.lookopt').forEach(b=>b.onclick=
     [$('aN'),$('aG')].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')i.blur()});
     $('aDel').onclick=()=>{if(!a){openA=null;return drawSetup()}if(armed!=='a:'+a.name){armed='a:'+a.name;return drawSetup()}armed='';openA=null;apply(run('deleteArea',a.name))};
     document.querySelectorAll('.tsel button').forEach(b=>b.onclick=()=>{selT=b.dataset.t;drawSetup()});
+    document.querySelectorAll('.kpick button').forEach(b=>b.onclick=()=>{if(!a)return;const k=b.dataset.kind;U.kinds=Object.assign({},U.kinds,{[a.name]:k});S.kinds=U.kinds;
+      const g=gArea(a.name);if(g)g.kind=k;drawSetup();run('saveAreaKind',a.name,k).then(()=>run('getGarden')).then(G=>{S.garden=G;drawGarden()}).catch(e=>hint2(e.message))});
     document.querySelectorAll('.pk b').forEach(b=>b.onclick=()=>apply(run('deletePick',openA,selT,b.dataset.p)));
     if($('pIn')){$('pIn').oninput=()=>$('pCt').textContent=$('pIn').value.length+' / 12';
       const addP=()=>{if($('pIn').value.trim())apply(run('addPick',openA,selT,$('pIn').value.trim())).then(()=>$('pIn')&&$('pIn').focus())};

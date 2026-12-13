@@ -1,6 +1,6 @@
 // Keeps the app opening without signal. The page itself is always fetched fresh when online,
 // so a new version shows up on the next open. Data calls to Google are never cached.
-const CACHE = 'dots-v13';
+const CACHE = 'dots-v14';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
