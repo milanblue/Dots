@@ -51,24 +51,34 @@ function doGet(e) {
 /** Everything the page needs when it opens. */
 function dotsInit() {
   const ss = SpreadsheetApp.getActive();
-  dotsEnsure_(ss);
-  dotsRemoveToward_(ss);
-  let cfg = dotsConfig_(ss);
-  dotsTagRules_(ss, cfg);
-  if (typeof boardSync_ === 'function') { try { boardSync_(ss); } catch (e) {} }
-  const p = PropertiesService.getUserProperties();
+  return dotsMemoRun_(() => {
+    dotsEnsure_(ss);
+    dotsRemoveToward_(ss);
+    dotsTagRules_(ss, dotsConfig_(ss));
+    if (typeof boardSync_ === 'function') {
+      const dp = PropertiesService.getDocumentProperties(), sig = dp.getProperty('boardSig');
+      try { boardSync_(ss); } catch (e) {}
+      if (dp.getProperty('boardSig') !== sig) DOTS_MEMO = {};   // the board was rebuilt: read fresh
+    }
+    return dotsInitData_(ss);
+  });
+}
+
+function dotsInitData_(ss) {
+  const cfg = dotsConfig_(ss), areas = dotsAreas_(ss);
   return {
     tags: cfg.tags,
-    areas: dotsAreas_(ss),
-    area: p.getProperty('dotsArea') || dotsAreas_(ss)[0],
-    activity: p.getProperty('dotsActivity') || '',
+    areas,
+    area: dotsUPGet_('dotsArea') || areas[0],
+    activity: dotsUPGet_('dotsActivity') || '',
     session: dotsSession_(),
     today: dotsToday_(ss),
     chips: dotsChips_(ss, cfg),
     doing: dotsDoing_(ss),
     doingNotes: dotsDoingNotes_(ss),
     chipSecs: dotsChipSecs_(),
-    detail: p.getProperty('dotsDetail') || '',
+    detail: dotsUPGet_('dotsDetail') || '',
+    kinds: dotsKinds_(),
     garden: getGarden(),
     day: dotsDay_(ss),
     boost: dotsBoost_(ss),
@@ -124,7 +134,7 @@ function addNote(row, text) {
 function markRevisit(row) {
   const ss = SpreadsheetApp.getActive();
   const sh = dotsEnsure_(ss);
-  const v = sh.getRange(row, 1, 1, DOTS.head.length).getValues()[0];
+  const v = dotsRead_(sh, row, 1, 1, DOTS.head.length)[0];
   sh.getRange(row, 10).setValue(true);
   const tz = ss.getSpreadsheetTimeZone();
   const t = Utilities.formatDate(new Date(v[0]), tz, 'h:mm a');
@@ -189,7 +199,7 @@ function sessionStop(area, activity) {
     const dots = ss.getSheetByName('Dots');
     let count = 0;
     if (dots.getLastRow() > 1) {
-      count = dots.getRange(2, 9, dots.getLastRow() - 1, 1).getValues().filter(r => String(r[0]) === s.id).length;
+      count = dotsRead_(dots, 2, 9, dots.getLastRow() - 1, 1).filter(r => String(r[0]) === s.id).length;
     }
     const sh = ss.getSheetByName('Sessions');
     sh.appendRow([Utilities.formatDate(new Date(s.start), tz, 'yyyy-MM-dd'),
@@ -206,7 +216,7 @@ function sessionStop(area, activity) {
 
 function dotsSession_() {
   try {
-    const s = JSON.parse(PropertiesService.getUserProperties().getProperty('dotsSession') || '{}');
+    const s = JSON.parse(dotsUPGet_('dotsSession') || '{}');
     return { id: s.id || '', start: s.start || 0, pausedMs: s.pausedMs || 0, pausedAt: s.pausedAt || 0 };
   } catch (e) {
     return { id: '', start: 0, pausedMs: 0, pausedAt: 0 };
@@ -224,7 +234,7 @@ function getTonight() {
   const key = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const out = [];
   if (rv.getLastRow() > 1) {
-    rv.getRange(2, 1, rv.getLastRow() - 1, DOTS.revHead.length).getValues().forEach((r, i) => {
+    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, DOTS.revHead.length).forEach((r, i) => {
       const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
       // Today's moments, plus earlier ones not yet replayed.
       if (d === key || r[5] !== true) {
@@ -263,7 +273,7 @@ function getRevisionHistory(days) {
   const out = [];
   if (rv.getLastRow() > 1) {
     const w = Math.max(9, Math.min(rv.getLastColumn(), 9));
-    rv.getRange(2, 1, rv.getLastRow() - 1, w).getValues().forEach((r, i) => {
+    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, w).forEach((r, i) => {
       const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
       if (d < since || !r[2]) return;
       out.push({ row: i + 2, date: d, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6], replay: String(r[8] || (r[5] === true ? 'Yes' : '')) });
@@ -313,7 +323,7 @@ function dotsAddRevision_(ss, key, moment, source, what) {
   const now = new Date();
   const day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   if (rv.getLastRow() > 1) {
-    const vals = rv.getRange(2, 1, rv.getLastRow() - 1, 2).getValues();
+    const vals = dotsRead_(rv, 2, 1, rv.getLastRow() - 1, 2);
     for (let i = 0; i < vals.length; i++) {
       const d = vals[i][0] instanceof Date ? Utilities.formatDate(vals[i][0], tz, 'yyyy-MM-dd') : String(vals[i][0]);
       if (d === day && vals[i][1] === key) {
@@ -342,7 +352,7 @@ function dotsDigest_(ss, days) {
   const sh = ss.getSheetByName('Dots');
   const tz = ss.getSpreadsheetTimeZone();
   const since = Date.now() - days * 86400000;
-  const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, DOTS.head.length).getValues() : [];
+  const rows = sh.getLastRow() > 1 ? dotsRead_(sh, 2, 1, sh.getLastRow() - 1, DOTS.head.length) : [];
   const dots = rows.filter(r => r[0] instanceof Date && r[0].getTime() >= since).map(r => ({
     ts: r[0].getTime(), when: Utilities.formatDate(r[0], tz, 'EEE h:mm a'), area: r[3], activity: r[4], tag: r[5], note: String(r[6] || '').trim(),
   }));
@@ -506,12 +516,17 @@ function dotsReview_(ss) {
 // ---------- helpers ----------
 
 function dotsAreas_(ss) {
+  if (DOTS_MEMO) return DOTS_MEMO.areas || (DOTS_MEMO.areas = dotsAreasRaw_(ss));
+  return dotsAreasRaw_(ss);
+}
+
+function dotsAreasRaw_(ss) {
   const own = dotsConfig_(ss).areas;
   if (own.length) return own;
   const g = ss.getSheetByName('Goals');
   const set = [];
   if (g && g.getLastRow() > 1) {
-    g.getRange(2, 1, g.getLastRow() - 1, 1).getValues().forEach(([a]) => {
+    dotsRead_(g, 2, 1, g.getLastRow() - 1, 1).forEach(([a]) => {
       a = String(a).trim();
       if (a && set.indexOf(a) < 0) set.push(a);
     });
@@ -527,7 +542,7 @@ function dotsToday_(ss) {
   const key = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const n = Math.min(sh.getLastRow() - 1, 400);           // today's dots are always near the bottom
   const first = sh.getLastRow() - n + 1;
-  return sh.getRange(first, 1, n, DOTS.head.length).getValues()
+  return dotsRead_(sh, first, 1, n, DOTS.head.length)
     .map((r, i) => ({ r, row: first + i }))
     .filter(x => x.r[0] instanceof Date && Utilities.formatDate(x.r[0], tz, 'yyyy-MM-dd') === key)
     .map(({ r, row }) => ({
@@ -544,10 +559,15 @@ function dotsToday_(ss) {
  * The web app reads this each time it opens, so no redeploy is needed after an edit.
  */
 function dotsConfig_(ss) {
+  if (DOTS_MEMO) return DOTS_MEMO.cfg || (DOTS_MEMO.cfg = dotsConfigRaw_(ss));
+  return dotsConfigRaw_(ss);
+}
+
+function dotsConfigRaw_(ss) {
   const s = ss.getSheetByName('Dot settings');
   const cfg = { tags: DOTS.tags, areas: [], repeatTrigger: DOTS.repeatTrigger, burstCount: DOTS.burstCount, burstMinutes: DOTS.burstMinutes };
   if (!s) return cfg;
-  const vals = s.getRange('B5:E16').getValues();
+  const vals = dotsRead_(s, 'B5:E16');
   const fills = s.getRange('D5:D16').getBackgrounds();
   const tags = [];
   vals.forEach((r, i) => {
@@ -562,12 +582,12 @@ function dotsConfig_(ss) {
   if (away.length) cfg.tags = away;
   const at = ss.getSheetByName('Areas');
   cfg.areas = at && at.getLastRow() > 1
-    ? at.getRange(2, 1, at.getLastRow() - 1, 1).getValues().map(r => String(r[0]).trim()).filter(String)
-    : s.getRange('F5:F20').getValues().map(r => String(r[0]).trim()).filter(String);
-  const n = (a, d) => { const v = Number(s.getRange(a).getValue()); return v > 0 ? v : d; };
-  cfg.repeatTrigger = n('J5', DOTS.repeatTrigger);
-  cfg.burstCount = n('J6', DOTS.burstCount);
-  cfg.burstMinutes = n('J7', DOTS.burstMinutes);
+    ? dotsRead_(at, 2, 1, at.getLastRow() - 1, 1).map(r => String(r[0]).trim()).filter(String)
+    : dotsRead_(s, 'F5:F20').map(r => String(r[0]).trim()).filter(String);
+  const J = dotsRead_(s, 'J5:J7'), n = (i, d) => { const v = Number(J[i][0]); return v > 0 ? v : d; };
+  cfg.repeatTrigger = n(0, DOTS.repeatTrigger);
+  cfg.burstCount = n(1, DOTS.burstCount);
+  cfg.burstMinutes = n(2, DOTS.burstMinutes);
   return cfg;
 }
 
@@ -632,7 +652,7 @@ function dotsChips_(ss, cfg) {
   const since = Date.now() - 30 * 86400000, counts = {};
   if (sh && sh.getLastRow() > 1) {
     const n = Math.min(sh.getLastRow() - 1, 3000);
-    sh.getRange(sh.getLastRow() - n + 1, 1, n, 7).getValues().forEach(r => {
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 7).forEach(r => {
       if (!(r[0] instanceof Date) || r[0].getTime() < since) return;
       const area = String(r[3] || ''), tag = String(r[5] || ''), note = String(r[6] || '').trim();
       if (!tag || !note || note.length > DOTS.chipMax) return;
@@ -666,7 +686,7 @@ function getStats(range) {
   const sh = ss.getSheetByName('Dots');
   const dots = [];
   if (sh.getLastRow() > 1) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, DOTS.head.length).getValues().forEach((r, i) => {
+    dotsRead_(sh, 2, 1, sh.getLastRow() - 1, DOTS.head.length).forEach((r, i) => {
       if (!(r[0] instanceof Date)) return;
       const key = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
       if (key < startKey || key > todayKey) return;
@@ -688,7 +708,7 @@ function getStats(range) {
   let revisit = 0;
   const rv = ss.getSheetByName('Revision');
   if (rv.getLastRow() > 1) {
-    rv.getRange(2, 1, rv.getLastRow() - 1, 6).getValues().forEach(r => {
+    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, 6).forEach(r => {
       const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
       if (r[2] && r[5] !== true && (d === todayKey || d < todayKey)) revisit++;
     });
@@ -700,7 +720,7 @@ function getStats(range) {
     const pEnd = Utilities.formatDate(new Date(new Date(startKey + 'T12:00:00').getTime() - 86400000), tz, 'yyyy-MM-dd');
     const pStart = Utilities.formatDate(new Date(new Date(startKey + 'T12:00:00').getTime() - len * 86400000), tz, 'yyyy-MM-dd');
     const n = Math.min(sh.getLastRow() - 1, 4000);
-    sh.getRange(sh.getLastRow() - n + 1, 1, n, 6).getValues().forEach(r => {
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 6).forEach(r => {
       if (!(r[0] instanceof Date)) return;
       const k = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
       if (k >= pStart && k <= pEnd && r[5]) prevTags.push(String(r[5]));
@@ -744,7 +764,9 @@ function dotsAreasTab_(ss) {
 }
 
 function dotsAreasSheet_(ss) {
+  if (DOTS_MEMO && DOTS_MEMO.areasSheet) return DOTS_MEMO.areasSheet;
   const t = ss.getSheetByName('Areas') || dotsAreasTab_(ss);
+  if (DOTS_MEMO) { DOTS_MEMO.areasSheet = t; delete DOTS_MEMO['all:Areas']; }
   if (t.getRange('L1').getValue() === '') {                 // tabs made before the task list existed
     t.getRange('L1:M1').setValues([['Area', 'What I\'m doing']]).setFontWeight('bold').setBackground('#f3f3f3');
     t.setColumnWidth(12, 140); t.setColumnWidth(13, 220);
@@ -760,7 +782,7 @@ function dotsAreasSheet_(ss) {
 function dotsPicks_(ss) {
   const t = dotsAreasSheet_(ss), n = t.getLastRow() - 1;
   if (n < 1) return [];
-  return t.getRange(2, 5, n, 3).getValues()
+  return dotsRead_(t, 2, 5, n, 3)
     .map(r => ({ area: String(r[0]).trim(), tag: String(r[1]).trim(), pick: String(r[2]).trim() }))
     .filter(p => p.area && p.tag && p.pick);
 }
@@ -775,7 +797,7 @@ function getSetup() {
   const ss = SpreadsheetApp.getActive();
   dotsEnsure_(ss);
   const t = dotsAreasSheet_(ss), tz = ss.getSpreadsheetTimeZone(), n = t.getLastRow() - 1;
-  const areas = n < 1 ? [] : t.getRange(2, 1, n, 3).getValues()
+  const areas = n < 1 ? [] : dotsRead_(t, 2, 1, n, 3)
     .filter(r => String(r[0]).trim())
     .map(r => ({ name: String(r[0]).trim(), goal: String(r[1] || ''), date: dotsDateKey_(r[2], tz) }));
   const picks = {};
@@ -783,7 +805,7 @@ function getSetup() {
     picks[p.area] = picks[p.area] || {};
     (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
   });
-  const c = t.getRange('I2:J2').getValues()[0];
+  const c = dotsRead_(t, 'I2:J2')[0];
   return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(), kinds: dotsKinds_(),
     sheet: { name: ss.getName(), url: ss.getUrl() },
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
@@ -808,7 +830,7 @@ function saveArea(oldName, name, goal, date) {
     name = String(name || '').trim();
     if (!name) throw new Error('Give the area a name.');
     const n = Math.max(t.getLastRow() - 1, 0);
-    const names = n ? t.getRange(2, 1, n, 1).getValues().map(r => String(r[0]).trim()) : [];
+    const names = n ? dotsRead_(t, 2, 1, n, 1).map(r => String(r[0]).trim()) : [];
     if (name !== oldName && names.indexOf(name) >= 0) throw new Error(name + ' is already an area.');
     let i = oldName ? names.indexOf(oldName) : -1;
     if (i < 0) { i = names.indexOf(''); if (i < 0) i = names.length; }
@@ -866,7 +888,7 @@ function saveTag(oldKey, key, short, color, side) {
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Dot settings');
   key = String(key || '').trim();
   if (!key) throw new Error('Give the tag a name.');
-  const vals = s.getRange('B5:B16').getValues().map(r => String(r[0]).trim());
+  const vals = dotsRead_(s, 'B5:B16').map(r => String(r[0]).trim());
   if (key !== oldKey && vals.indexOf(key) >= 0) throw new Error(key + ' is already a tag.');
   let i = oldKey ? vals.indexOf(oldKey) : -1;
   if (i < 0) i = vals.indexOf('');
@@ -929,7 +951,7 @@ function dotsSeedDoing_(ss, t) {
   if (!sh || sh.getLastRow() < 2) return;
   const since = Date.now() - 30 * 86400000, seen = {}, rows = [];
   const n = Math.min(sh.getLastRow() - 1, 3000);
-  sh.getRange(sh.getLastRow() - n + 1, 1, n, 5).getValues().reverse().forEach(r => {
+  dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 5).reverse().forEach(r => {
     if (!(r[0] instanceof Date) || r[0].getTime() < since) return;
     const area = String(r[3] || '').trim(), act = String(r[4] || '').trim();
     const k = area + '|' + act.toLowerCase();
@@ -943,7 +965,7 @@ function dotsSeedDoing_(ss, t) {
 function dotsDoing_(ss) {
   const t = dotsAreasSheet_(ss), n = t.getLastRow() - 1, out = {};
   if (n < 1) return out;
-  t.getRange(2, 12, n, 2).getValues().forEach(r => {
+  dotsRead_(t, 2, 12, n, 2).forEach(r => {
     const a = String(r[0]).trim(), x = String(r[1]).trim();
     if (a && x) (out[a] = out[a] || []).push(x);
   });
@@ -956,7 +978,7 @@ function addDoing(area, text) {
   text = String(text || '').trim().slice(0, 60);
   if (!area || !text) return dotsDoing_(ss);
   const n = Math.max(t.getLastRow() - 1, 0);
-  const all = (n ? t.getRange(2, 12, n, 3).getValues() : []).filter(r => String(r[0]).trim() && String(r[1]).trim());
+  const all = (n ? dotsRead_(t, 2, 12, n, 3) : []).filter(r => String(r[0]).trim() && String(r[1]).trim());
   const same = r => String(r[0]).trim() === area && String(r[1]).trim().toLowerCase() === text.toLowerCase();
   const old = all.find(same);
   const rows = all.filter(r => !same(r));
@@ -997,9 +1019,9 @@ function deleteDot(row) {
     const ss = SpreadsheetApp.getActive(), sh = dotsEnsure_(ss);
     row = dotsRowCheck_(sh, row);
     const W = DOTS.head.length, last = sh.getLastRow();
-    const me = sh.getRange(row, 1, 1, W).getValues()[0];
+    const me = dotsRead_(sh, row, 1, 1, W)[0];
     if (row < last && row > 2) {
-      const prev = sh.getRange(row - 1, 1, 1, W).getValues()[0], next = sh.getRange(row + 1, 1, 1, W).getValues()[0];
+      const prev = dotsRead_(sh, row - 1, 1, 1, W)[0], next = dotsRead_(sh, row + 1, 1, 1, W)[0];
       const same = r => r[0] instanceof Date && String(r[1]) === String(next[1]) && String(r[8]) === String(next[8]);
       if (next[0] instanceof Date && typeof next[7] === 'number' && same(me)) {
         const g = same(prev) ? Math.max(0, Math.round((next[0] - prev[0]) / 60000)) : next[7] + (typeof me[7] === 'number' ? me[7] : 0);
@@ -1015,7 +1037,7 @@ function deleteDot(row) {
 // ---------- quick-pick time ----------
 
 function dotsChipSecs_() {
-  const raw = PropertiesService.getUserProperties().getProperty('dotsChipSecs');
+  const raw = dotsUPGet_('dotsChipSecs');
   const v = Number(raw);
   if (raw === null || raw === '' || isNaN(v)) return 8;
   return v < 0 ? 0 : v;
@@ -1032,7 +1054,7 @@ function saveChipSecs(n) {
 function dotsDoingNotes_(ss) {
   const t = dotsAreasSheet_(ss), n = t.getLastRow() - 1, out = {};
   if (n < 1) return out;
-  t.getRange(2, 12, n, 3).getValues().forEach(r => {
+  dotsRead_(t, 2, 12, n, 3).forEach(r => {
     const a = String(r[0]).trim(), x = String(r[1]).trim(), d = String(r[2]).trim();
     if (a && x && d) (out[a] = out[a] || {})[x] = d;
   });
@@ -1045,7 +1067,7 @@ function setDoingNote(area, task, text) {
   task = String(task || '').trim();
   if (!area || !task) return dotsDoingNotes_(ss);
   const n = Math.max(t.getLastRow() - 1, 0);
-  const v = n ? t.getRange(2, 12, n, 2).getValues() : [];
+  const v = n ? dotsRead_(t, 2, 12, n, 2) : [];
   let i = v.findIndex(r => String(r[0]).trim() === area && String(r[1]).trim() === task);
   if (i < 0) { addDoing(area, task); i = 0; }
   t.getRange(i + 2, 14).setValue(String(text || '').trim());
@@ -1099,7 +1121,7 @@ function dotsSeedToward_(ss, cfg) {
   if (!s) return false;
   s.getRange('E4').setValue('Side').setFontWeight('bold').setBackground('#f3f3f3');
   s.setColumnWidth(5, 70);
-  const v = s.getRange('B5:E16').getValues();
+  const v = dotsRead_(s, 'B5:E16');
   if (v.some(r => /^toward/i.test(String(r[3]).trim()))) return false;
   v.forEach((r, i) => { if (String(r[0]).trim()) s.getRange(5 + i, 5).setValue('Away'); });
   const starters = [['Present', 'Pr', '#8FD9B6'], ['In body', 'Bo', '#8CCFDB'], ['Felt goal', 'Fg', '#9DBBEF'], ['Returned', 'Rt', '#C2E09A']];
@@ -1164,7 +1186,8 @@ function doPost(e) {
     const key = PropertiesService.getScriptProperties().getProperty('DOTS_KEY');
     if (!key || req.k !== key) throw new Error('This device is not connected. Check the key.');
     if (DOTS_API.indexOf(req.fn) < 0) throw new Error('Unknown action: ' + req.fn);
-    out = { result: globalThis[req.fn].apply(null, req.args || []) };
+    const call = () => globalThis[req.fn].apply(null, req.args || []);
+    out = { result: DOTS_READ_ONLY.indexOf(req.fn) >= 0 && req.fn !== 'dotsInit' ? dotsMemoRun_(call) : call() };
   } catch (err) {
     out = { error: String(err && err.message || err) };
   }
@@ -1183,7 +1206,7 @@ function getBalance() {
   const start = dotsDateKey_(c[0], tz) || Utilities.formatDate(new Date(Date.now() - 83 * 86400000), tz, 'yyyy-MM-dd');
   const out = [];
   if (sh.getLastRow() > 1 && sh.getLastColumn() >= 9) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(r => {
+    dotsRead_(sh, 2, 1, sh.getLastRow() - 1, 9).forEach(r => {
       const d = dotsDateKey_(r[0], tz), ex = String(r[8] || '').trim();
       if (!d || d < start || !/^(Yes|Partial|No)$/.test(ex)) return;
       out.push({ date: d, area: String(r[4] || ''), task: String(r[5] || '').split(' — ')[0], ex, mins: Number(r[3]) || 0 });
@@ -1233,7 +1256,7 @@ function getGarden() {
   const todayN = dayN(today);
   const sess = ss.getSheetByName('Sessions');
   if (sess && sess.getLastRow() > 1) {
-    sess.getRange(2, 1, sess.getLastRow() - 1, 5).getValues().forEach(r => {
+    dotsRead_(sess, 2, 1, sess.getLastRow() - 1, 5).forEach(r => {
       const d = dotsDateKey_(r[0], tz), w = d ? Math.floor(dayN(d) / 7) : -1, a = A[String(r[4] || '')];
       if (a && w >= 0 && w <= nowWeek) a.water[w] += Number(r[3]) || 0;
     });
@@ -1241,7 +1264,7 @@ function getGarden() {
   const sh = ss.getSheetByName('Dots');
   if (sh && sh.getLastRow() > 1) {
     const n = Math.min(sh.getLastRow() - 1, 6000);
-    sh.getRange(sh.getLastRow() - n + 1, 1, n, 6).getValues().forEach(r => {
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 6).forEach(r => {
       if (!(r[0] instanceof Date)) return;
       const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), w = Math.floor(dayN(d) / 7), a = A[String(r[3] || '')];
       if (!a || w < 0 || w > nowWeek) return;
@@ -1259,7 +1282,7 @@ function getGarden() {
   }
   // A session still running waters too.
   const s = dotsSession_(), live = s.id ? Math.max(0, Math.round(((s.pausedAt || Date.now()) - s.start - s.pausedMs) / 60000)) : 0;
-  const liveArea = PropertiesService.getUserProperties().getProperty('dotsArea') || '';
+  const liveArea = dotsUPGet_('dotsArea') || '';
   if (live && A[liveArea]) A[liveArea].water[nowWeek] += live;
   const kinds = dotsKinds_(), trees = dotsTrees_();
   let treesDirty = false;
@@ -1321,6 +1344,47 @@ function dotsWeedState_(now, prev) {
 // ---------- today ----------
 // Today's growth = (minutes watered today − 10 min per weed today) ÷ the daily goal. One goal for the whole day.
 
+
+// ---------- fast reads ----------
+// While the app is loading, each sheet is read once and every lookup slices that copy,
+// instead of asking Sheets again for each range (each call to Sheets costs real time).
+// Only used by calls that read; anything that writes reads the sheet directly.
+let DOTS_MEMO = null;
+
+function dotsMemoRun_(fn) {
+  if (DOTS_MEMO) return fn();
+  DOTS_MEMO = {};
+  try { return fn(); } finally { DOTS_MEMO = null; }
+}
+
+function dotsRead_(sh, a, b, nr, nc) {
+  if (!DOTS_MEMO || !sh) return (typeof a === 'string' ? sh.getRange(a) : sh.getRange(a, b, nr || 1, nc || 1)).getValues();
+  const name = sh.getName();
+  if (typeof a === 'string') {
+    const k = name + '!' + a;
+    if (!(k in DOTS_MEMO)) DOTS_MEMO[k] = sh.getRange(a).getValues();
+    return DOTS_MEMO[k];
+  }
+  const k = 'all:' + name;
+  if (!(k in DOTS_MEMO)) DOTS_MEMO[k] = sh.getDataRange().getValues();
+  const all = DOTS_MEMO[k], out = [];
+  nr = nr || 1; nc = nc || 1;
+  for (let i = 0; i < nr; i++) {
+    const row = all[a - 1 + i] || [], x = [];
+    for (let j = 0; j < nc; j++) { const v = row[b - 1 + j]; x.push(v === undefined ? '' : v); }
+    out.push(x);
+  }
+  return out;
+}
+
+function dotsUPGet_(k) {
+  if (!DOTS_MEMO) return PropertiesService.getUserProperties().getProperty(k);
+  if (!DOTS_MEMO.up) DOTS_MEMO.up = PropertiesService.getUserProperties().getProperties();
+  return k in DOTS_MEMO.up ? DOTS_MEMO.up[k] : null;
+}
+
+const DOTS_READ_ONLY = ['dotsInit', 'getGarden', 'getDay', 'getDetails', 'getTonight', 'getStats', 'getBalance', 'getRevisionEffect', 'getRevisionHistory', 'getSetup', 'dotsPing'];
+
 // ---------- goal plants ----------
 // Each area is a flower (short goal), sunflower (medium, needs twice the water) or apple tree
 // (long, grows three times slower and keeps its growth from one cycle to the next).
@@ -1331,11 +1395,11 @@ const DOTS_KINDS = {
 };
 
 function dotsTrees_() {
-  try { return JSON.parse(PropertiesService.getUserProperties().getProperty('dotsTrees') || '{}'); } catch (e) { return {}; }
+  try { return JSON.parse(dotsUPGet_('dotsTrees') || '{}'); } catch (e) { return {}; }
 }
 
 function dotsKinds_() {
-  try { return JSON.parse(PropertiesService.getUserProperties().getProperty('dotsKinds') || '{}'); } catch (e) { return {}; }
+  try { return JSON.parse(dotsUPGet_('dotsKinds') || '{}'); } catch (e) { return {}; }
 }
 
 function saveAreaKind(area, kind) {
@@ -1347,7 +1411,7 @@ function saveAreaKind(area, kind) {
 }
 
 function dotsMinSession_() {
-  const v = PropertiesService.getUserProperties().getProperty('dotsMinSession');
+  const v = dotsUPGet_('dotsMinSession');
   return v === null || v === '' ? 1 : Math.max(0, Number(v) || 0);
 }
 
@@ -1358,7 +1422,7 @@ function saveMinSession(mins) {
 }
 
 function dotsDailyGoal_() {
-  const v = Number(PropertiesService.getUserProperties().getProperty('dotsDailyGoal'));
+  const v = Number(dotsUPGet_('dotsDailyGoal'));
   return v > 0 ? v : 120;
 }
 
@@ -1376,12 +1440,12 @@ function dotsDay_(ss, opts) {
   const sh = ss.getSheetByName('Sessions');
   if (sh && sh.getLastRow() > 1) {
     const n = Math.min(sh.getLastRow() - 1, 600);
-    sh.getRange(sh.getLastRow() - n + 1, 1, n, 4).getValues().forEach(r => { const d = dotsDateKey_(r[0], tz); if (d >= since) water[d] = (water[d] || 0) + (Number(r[3]) || 0); });
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 4).forEach(r => { const d = dotsDateKey_(r[0], tz); if (d >= since) water[d] = (water[d] || 0) + (Number(r[3]) || 0); });
   }
   const dt = ss.getSheetByName('Dots');
   if (dt && dt.getLastRow() > 1) {
     const n = Math.min(dt.getLastRow() - 1, 4000);
-    dt.getRange(dt.getLastRow() - n + 1, 1, n, 6).getValues().forEach(r => {
+    dotsRead_(dt, dt.getLastRow() - n + 1, 1, n, 6).forEach(r => {
       if (!(r[0] instanceof Date)) return;
       const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
       if (d >= since) (tags[d] = tags[d] || []).push(String(r[5] || ''));
@@ -1412,7 +1476,7 @@ function dotsRevisions_(ss) {
   const out = [];
   if (!rv || rv.getLastRow() < 2) return out;
   const w = Math.min(Math.max(rv.getLastColumn(), 8), 10);
-  rv.getRange(2, 1, rv.getLastRow() - 1, w).getValues().forEach(r => {
+  dotsRead_(rv, 2, 1, rv.getLastRow() - 1, w).forEach(r => {
     const replay = String(r[8] || '') || (r[5] === true ? 'Yes' : '');
     const plan = String(r[6] || '').trim();
     if (!replay && !plan) return;
@@ -1559,7 +1623,7 @@ function getDetails(range) {
   const water = {}, todaySess = [];
   const se = ss.getSheetByName('Sessions');
   if (se && se.getLastRow() > 1) {
-    const n = se.getLastRow() - 1, v = se.getRange(2, 1, n, 8).getValues(), dv = se.getRange(2, 2, n, 2).getDisplayValues();
+    const n = se.getLastRow() - 1, v = dotsRead_(se, 2, 1, n, 8), dv = se.getRange(2, 2, n, 2).getDisplayValues();
     v.forEach((r, i) => {
       const d = dotsDateKey_(r[0], tz);
       if (!d || d < from || d > today) return;
@@ -1578,7 +1642,7 @@ function getDetails(range) {
   const sh = ss.getSheetByName('Dots');
   if (sh && sh.getLastRow() > 1) {
     const n = Math.min(sh.getLastRow() - 1, 8000);
-    sh.getRange(sh.getLastRow() - n + 1, 1, n, 9).getValues().forEach(r => {
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 9).forEach(r => {
       if (!(r[0] instanceof Date)) return;
       const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
       if (d < from || d > today) return;
@@ -1607,7 +1671,7 @@ function getDetails(range) {
     let revisit = 0;
     const rv = ss.getSheetByName('Revision');
     if (rv && rv.getLastRow() > 1) {
-      rv.getRange(2, 1, rv.getLastRow() - 1, 9).getValues().forEach(r => {
+      dotsRead_(rv, 2, 1, rv.getLastRow() - 1, 9).forEach(r => {
         const d = dotsDateKey_(r[0], tz);
         if (r[2] && d <= today && r[5] !== true && !String(r[8] || '')) revisit++;
       });

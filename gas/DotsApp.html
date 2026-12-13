@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#F5EFE6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1E26" media="(prefers-color-scheme: dark)">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400;600&family=Gelasio:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400;600&family=Gelasio:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -315,7 +315,6 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
   </div>
   <div id="strip" class="strip" style="display:none"></div>
 
-  <div id="today" class="today"></div>
   <div class="wlab">Weeds · tap when you notice one</div>
   <div id="grid" class="grid"></div>
   <div class="pair">
@@ -656,7 +655,7 @@ let gView='garden';
 document.querySelectorAll('#gview span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#gview span').forEach(y=>y.classList.toggle('on',y===x));gView=x.dataset.g;
   $('growBody').style.display=gView!=='detail'?'block':'none';$('detailWrap').style.display=gView==='detail'?'block':'none';loadStats()});
 const BLOOMS=['#E9A6A0','#F2C27A','#B9B4F0','#9FD3C7','#F0B3C6','#C7B8E8','#F4D58D','#A8D5E2'];
-function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+function loadGrow(){$('growBody').innerHTML='<div id="today" class="today" style="margin-top:4px"></div><div class="muted" style="text-align:center;margin-top:12px">Loading…</div>';drawToday();
   run('getGarden').then(G=>{S.garden=G;drawGarden();
     const W=300,H=150,n=G.areas.length||1;
     const bed=G.areas.map((a,i)=>{const x=20+(W-40)*(n===1?.5:i/(n-1));return kindSVG(a.kind,a.stage,x,H-22,1.25,BLOOMS[i%BLOOMS.length])+a.todayWeeds.slice(0,3).map((t,k)=>weedSVG(x+(k%2?14:-14)+k,H-21,t?color(t):CSSV('--mut'),.8)).join('')+`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="${CSSV('--sub')}">${esc(a.name.split(' ')[0])}</text>`}).join('');
@@ -665,12 +664,13 @@ function loadGrow(){$('growBody').innerHTML='<div class="muted" style="text-alig
     const wk=[];G.areas.forEach(a=>a.weeds.forEach((v,i)=>{wk[i]=(wk[i]||0)+v}));const mx=Math.max(1,...wk),last=wk[wk.length-1]||0,prev=wk.length>1?wk[wk.length-2]:null;
     const bars=wk.map((v,i)=>`<div><i class="${i===wk.length-1?'now':''}" style="height:${Math.max(3,v/mx*70)}px"></i><span>W${i+1}</span></div>`).join('');
     const water=G.areas.reduce((p,a)=>p+(a.water[a.water.length-1]||0),0);
-    $('growBody').innerHTML=`<div class="gh">Your garden · week ${G.week}</div><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin-bottom:8px">${ground}${bed}</svg>${rows}
+    $('growBody').innerHTML=`<div id="today" class="today" style="margin-top:4px"></div><div class="gh" style="margin-top:18px">Your garden · week ${G.week}</div><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin-bottom:8px">${ground}${bed}</svg>${rows}
       <div class="cards" style="margin-top:12px"><div class="card"><div class="k">Watered this week</div><div class="v" style="font-family:var(--serif)">${Math.floor(water/60)} h ${String(water%60).padStart(2,'0')}</div></div>
       <div class="card"><div class="k">Weeds this week</div><div class="v" style="font-family:var(--serif)">${last}${prev!=null?` <span style="font-size:12px;color:var(--accTx)">${last<prev?'↓ '+(prev-last):last>prev?'↑ '+(last-prev):'='}</span>`:''}</div></div></div>
       <div class="sec">Weeds by week</div><div class="wbars">${bars}</div>
       <div id="lapse"></div>
       <div class="muted" style="margin-top:12px">Tap an area to see its cycle so far. Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth. A flower grows a stage every two full weeks, a sunflower every four, and an apple tree every six, and a tree keeps its growth into the next cycle. Each pattern is one weed: it grows when it shows up more than the week before, wilts when it shows up less, dries out when it's down to once or twice, and is gone after 7 days without it.</div>`;
+    drawToday();
     document.querySelectorAll('#growBody .grow-row').forEach(r=>r.onclick=()=>showLapse(G,+r.dataset.i))})
   .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 
@@ -1027,7 +1027,8 @@ function printRev(){const go=L=>{const day=new Date().toLocaleDateString([], {we
     w.document.close();setTimeout(()=>w.print(),300)};
   if(RV.view==='hist'&&RV.hist)go(RV.hist.filter(m=>m.date===RV.hist[0].date));else go(RV.list)}
 
-function applyInit(i){try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
+const dayKey=()=>new Date().toDateString();
+function applyInit(i,cached){if(!cached)try{localStorage.setItem('dotsTags',JSON.stringify(i.tags.map(t=>Object.assign({},t,{color:t.raw||t.color,raw:undefined}))));localStorage.setItem('dotsInitCache',JSON.stringify({day:dayKey(),i}))}catch(e){};soft(i.tags);S=Object.assign(S,i);S.chips=i.chips||{};setArea(i.area);
   S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;S.garden=i.garden||S.garden;S.day=i.day||S.day;S.boost=i.boost||S.boost;
   // dots still waiting to be sent stay on the strip
   Qget().forEach(x=>S.today.push({queued:x.id,ts:x.ts,time:new Date(x.ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),area:x.area,activity:x.activity,tag:x.tag,note:x.note,gap:0}));
@@ -1038,6 +1039,8 @@ function refresh(){if(document.querySelector('.ov.on')||(document.activeElement&
   run('dotsInit').then(i=>{applyInit(i);if(cur==='statsView')loadStats();if(cur==='tonightView')loadTonight()}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flushQ();refresh()}});
 function boot(){try{const v=sessionStorage.getItem('dotsView');if(v){sessionStorage.removeItem('dotsView');setTimeout(()=>show(v),0)}}catch(e){}
+  // Show what was here last time straight away; the fresh copy replaces it a moment later.
+  try{const c=JSON.parse(localStorage.getItem('dotsInitCache')||'null');if(c&&c.day===dayKey()&&c.i&&c.i.tags)applyInit(JSON.parse(JSON.stringify(c.i)),true)}catch(e){}
   run('dotsInit').then(i=>{lastRefresh=Date.now();applyInit(i);flushQ()}).catch(e=>{
     if(!IN_GAS&&isNet(e)){hint('No signal · showing what was here last',4000);S.tags=soft(JSON.parse(localStorage.getItem('dotsTags')||'[]'));buildGrid()}else hint(e.message,6000)});
   setInterval(tick,1000)}
@@ -1054,7 +1057,11 @@ function connectScreen(msg){$('dotEdBody').innerHTML=`<div class="t2">Connect Do
       localStorage.setItem('dotsConn',JSON.stringify({url,key}));$('cMsg').textContent='Connected to '+j.result.sheet;setTimeout(()=>location.reload(),600)})
       .catch(e=>$('cMsg').textContent='Could not connect: '+e.message)}}
 if(!IN_GAS&&!CONN)connectScreen();else boot();
-if(!IN_GAS&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!IN_GAS&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});
+  // A new version arrived in the background: switch to it now if we just opened, otherwise next time the app comes back.
+  const T0=Date.now();let stale=false;
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='dots-updated')return;if(Date.now()-T0<5000&&!document.querySelector('.ov.on'))location.reload();else stale=true});
+  document.addEventListener('visibilitychange',()=>{if(stale&&document.visibilityState==='visible')location.reload()})}
 </script>
 </body>
 </html>
