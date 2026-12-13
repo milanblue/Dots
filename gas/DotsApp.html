@@ -241,6 +241,11 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.dl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:.5px solid var(--line);font-size:14px}.dl:last-child{border-bottom:0;padding-bottom:2px}.dl:first-child{padding-top:2px}
+.dl .ic{width:20px;display:flex;justify-content:center;color:var(--accTx)}.dl .tx{flex:1}.dl .tx em{display:block;font-style:normal;font-size:11px;color:var(--sub)}.dl b{font-family:var(--serif);font-weight:400;font-size:19px}
+.dlab{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}
+.darea{display:flex;align-items:center;gap:10px;font-size:13.5px;margin-top:9px}.darea span:first-child{width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.darea .bar{flex:1;height:6px;border-radius:3px;background:var(--chip)}.darea .bar i{display:block;height:6px;border-radius:3px;background:var(--leaf)}.darea em{font-style:normal;font-size:11.5px;color:var(--sub);width:62px;text-align:right}
+.dk{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:8px 0;border-bottom:.5px solid var(--line)}.dk:last-child{border-bottom:0}.dk .n{flex:1;display:flex;align-items:center;gap:6px;min-width:0}.dk .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk em{font-style:normal;font-size:11.5px;color:var(--sub);width:58px;text-align:right}
 .yn .vYes{color:#4E8F5E}.yn .vPartial{color:#A87C22}.yn .vNo{color:#B85C55}
 .yn .vYes.on{background:rgba(78,143,94,.14);border-color:#4E8F5E}.yn .vPartial.on{background:rgba(168,124,34,.13);border-color:#A87C22}.yn .vNo.on{background:rgba(184,92,85,.13);border-color:#B85C55}
 @media (prefers-color-scheme:dark){.yn .vYes{color:#8fe3a8}.yn .vPartial{color:#ffe08a}.yn .vNo{color:#ff9b94}
@@ -344,7 +349,6 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
   <div class="seg" id="gview" style="width:270px"><span data-g="garden" class="on">Garden</span><span data-g="rev">Revision</span><span data-g="detail">Details</span></div>
   <div id="growBody"></div>
   <div id="detailWrap" style="display:none">
-  <div class="seg" id="mode" style="width:220px"><span data-m="dots" class="on">Dots</span><span data-m="bal">Balance</span></div>
   <div class="seg" id="seg"><span data-r="today" class="on">Today</span><span data-r="week">Week</span><span data-r="cycle">Cycle</span></div>
   <div id="stBody"><div class="muted" style="text-align:center">Loading…</div></div>
   </div>
@@ -761,8 +765,8 @@ $('toStats').onclick=()=>show('statsView');$('stBack').onclick=()=>show('tapView
 document.querySelectorAll('#seg span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#seg span').forEach(y=>y.classList.remove('on'));x.classList.add('on');stRange=x.dataset.r;loadStats()});
 let stMode='dots';
 document.querySelectorAll('#mode span').forEach(x=>x.onclick=()=>{document.querySelectorAll('#mode span').forEach(y=>y.classList.toggle('on',y===x));stMode=x.dataset.m;$('seg').style.display=stMode==='bal'?'none':'flex';loadStats()});
-function loadStats(){if(gView==='garden')return loadGrow();if(gView==='rev')return loadRevEffect();if(stMode==='bal')return loadBalance();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
-  run('getStats',stRange).then(drawStats).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+function loadStats(){if(gView==='garden')return loadGrow();if(gView==='rev')return loadRevEffect();$('stBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
+  run('getDetails',stRange).then(drawDetails).catch(e=>$('stBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 const sideOf=k=>{const t=S.tags.find(x=>x.key===k);return t?(t.side==='Toward'?'T':'A'):''};
 function awayToward(G){const D=G.dots.filter(d=>sideOf(d.tag)),A=D.filter(d=>sideOf(d.tag)==='A'),T=D.filter(d=>sideOf(d.tag)==='T');
   if(!D.length)return `<div class="sec">Where attention lived</div><div class="muted">Tap Toward when you come back, and this fills in.</div>`;
@@ -773,6 +777,35 @@ function awayToward(G){const D=G.dots.filter(d=>sideOf(d.tag)),A=D.filter(d=>sid
   return `<div class="sec">Where attention lived</div><div class="abar"><i style="width:${pa}%;background:#F2A5A3aa"></i><i style="width:${pt}%;background:#A8E6C6aa"></i></div>
     <div class="leg"><span>Away ${pa}%</span><span>Toward ${pt}%${trend}</span></div>
     <div class="ruler"><span class="mid"></span>${place(A,4,44)}${place(T,56,96)}</div><div class="leg" style="color:var(--mut)"><span>← pulled away</span><span>came back →</span></div>`}
+// ---------- Grow → Details ----------
+function dStage(p){const R=(S.day&&S.day.rule)||{fullBloom:85};return p==null?-1:p>=R.fullBloom?6:p>=70?5:p>=55?4:p>=35?3:p>=15?2:p>0?1:0}
+const wGlyph=(c,sz=16)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 20 20">${weedSVG(10,17,c,1.1)}</svg>`;
+const sproutGlyph=()=>`<svg width="18" height="18" viewBox="0 0 20 20">${plantSVG(2,10,19,.42)}</svg>`;
+function fmtLen(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min'}
+function drawDetails(G){const box=$('stBody'),weedC=DARK?'#D9B77E':'#C9A46B';
+  if(G.range==='today'){const s=S.session||{},live=s.id?Math.max(0,((s.pausedAt||Date.now())-s.start-s.pausedMs)/60000):0;
+    const water=(G.water||0)+(s.id&&s.id!==G.liveId?0:live),weeds=Math.max(G.weeds||0,(S.today||[]).length),cl=G.clean;
+    const row=(ic,t,sub,v)=>`<div class="dl"><span class="ic">${ic}</span><span class="tx">${t}${sub?'<em>'+sub+'</em>':''}</span><b>${v}</b></div>`;
+    const c1=`<div class="today">${row(dropIcon(CSSV('--leaf')),'Flower watered',Math.round(water/(G.goal||120)*100)+'% of your '+fmtLen(G.goal||120)+' goal',water?fmtLen(water):'—')}
+      ${row(wGlyph(weedC),'Weeds noticed',G.main?'most often '+esc(G.main)+' ×'+G.mainN:'',weeds)}
+      ${row(sproutGlyph(),'Longest clean stretch',cl&&cl.min?cl.from+' – '+cl.to:'watering with no weed',cl&&cl.min?fmtLen(cl.min):'—')}
+      ${row('✦','To revisit tonight','',G.revisit||0)}</div>`;
+    const mx=Math.max(1,...(G.areas||[]).map(a=>a.n));
+    const c2=`<div class="today"><div class="dlab">By area · weeds</div>${(G.areas||[]).map(a=>`<div class="darea"><span>${esc(a.area)}</span><div class="bar"><i style="width:${Math.max(4,a.n/mx*100)}%"></i></div><em>${a.n} weed${a.n===1?'':'s'}</em></div>`).join('')||'<div class="ft">No weeds yet today.</div>'}</div>`;
+    box.innerHTML=c1+c2;return}
+  const C=G.cols||[],n=C.length,W=300,H=128,g=H-30,step=W/n,mxW=Math.max(6,...C.map(c=>c.weeds)),sc=n>8?.82:1;let o=`<line x1="0" y1="${g}" x2="${W}" y2="${g}" stroke="${CSSV('--soil')}" stroke-width="1.2"/>`;
+  C.forEach((c,i)=>{const cx=step*(i+.5);
+    if(c.future)o+=`<circle cx="${cx}" cy="${g-4}" r="2.5" fill="none" stroke="${CSSV('--mut')}" stroke-dasharray="1.5 1.5"/>`;
+    else{o+=plantSVG(Math.max(0,dStage(c.pct)),cx-(n>8?3:6),g,.9*sc);
+      if(c.weeds){const prev=i?C[i-1].weeds:c.weeds;o+=weedPlantSVG(cx+(n>8?5:9),g,(5+c.weeds/mxW*30)*sc,weedC,c.weeds>prev?'growing':c.weeds<prev?'wilting':'steady')}}
+    const b=c.now?'font-weight="600" fill="'+CSSV('--tx')+'"':'fill="'+CSSV('--sub')+'"';
+    o+=`<text x="${cx}" y="${H-15}" font-size="${n>8?8.5:10}" text-anchor="middle" ${b}>${c.label}</text><text x="${cx}" y="${H-3}" font-size="${n>8?7.5:8.5}" text-anchor="middle" fill="${CSSV('--sub')}">${c.future||c.pct==null?'':c.pct+'%'}</text>`});
+  const word=G.range==='week'?'This week':'This cycle',unit=G.range==='week'?'day':'week';
+  const hd=`<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="dlab">${word}${G.range==='week'?' · week '+G.week+' of '+G.weeks:''}</span><span style="font-size:11.5px;color:var(--accTx)">${G.blooms} bloom${G.blooms===1?'':'s'} · streak ${G.streak}</span></div>`;
+  const c1=`<div class="today">${hd}<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px;overflow:visible">${o}</svg><div class="ft">Each ${unit}: your flower and the weeds side by side. ${G.range==='week'?'% is that day\'s growth.':'% is the average day that week.'}</div></div>`;
+  const spark=(v,c)=>{const m=Math.max(1,...v),w=84,st=v.length>1?w/(v.length-1):0;const pts=v.map((x,i)=>`${(i*st+2).toFixed(1)},${(18-x/m*15).toFixed(1)}`).join(' ');return `<svg width="${w+4}" height="20">${v.length>1?`<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`:`<circle cx="4" cy="${18-15}" r="2" fill="${c}"/>`}</svg>`};
+  const rows=(G.kinds||[]).map(k=>{const c=k.tag==='No name'?CSSV('--mut'):color(k.tag);return `<div class="dk"><span class="n">${wGlyph(c,14)}<span>${esc(k.tag)}</span></span>${spark(k.counts,c)}<em>${k.state}</em></div>`}).join('')||'<div class="ft">No weeds yet. Nice.</div>';
+  box.innerHTML=c1+`<div class="today"><div class="dlab" style="margin-bottom:2px">Weeds ${G.range==='week'?'this week':'this cycle'}</div>${rows}</div>`}
 function drawStats(G){const D=G.dots,n=D.length,word=G.range==='today'?'today':G.range==='week'?'this week':'this cycle';
   const cnt={};D.forEach(d=>{const t=d.tag||'Untagged';cnt[t]=(cnt[t]||0)+1});
   const order=S.tags.map(t=>t.key).concat(['Untagged']).filter(t=>cnt[t]);

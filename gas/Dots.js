@@ -1127,7 +1127,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1457,4 +1457,144 @@ function swapMoment(row, dotRow, text) {
   rv.getRange(row, 2, 1, 6).setValues([[key, moment, dotRow ? 'Swapped' : 'Me', what, false, '']]);
   rv.getRange(row, 9, 1, 2).setValues([['', weed]]);
   return true;
+}
+
+// ---------- details ----------
+// Grow → Details. Today: a few quiet numbers and weeds by area.
+// Week: each day of this cycle week as a flower beside its weeds. Cycle: the same, one per week.
+
+function dotsStage_(pct) {
+  if (pct == null) return -1;
+  if (pct >= GARDEN.lush) return 6;
+  if (pct >= GARDEN.fullBloom) return 5;
+  return pct <= 0 ? 0 : Math.min(4, 1 + Math.floor(pct / 22));
+}
+
+function dotsHm_(s) {
+  const m = String(s || '').trim().match(/^(\d{1,2}):(\d{2})\s*([ap])?/i);
+  if (!m) return null;
+  let h = Number(m[1]) % 12;
+  if (!m[3]) h = Number(m[1]);
+  else if (/p/i.test(m[3])) h += 12;
+  return h * 60 + Number(m[2]);
+}
+
+function dotsHmLabel_(min) {
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m;
+}
+
+function getDetails(range) {
+  range = range || 'today';
+  const ss = SpreadsheetApp.getActive();
+  dotsEnsure_(ss);
+  const tz = ss.getSpreadsheetTimeZone(), now = new Date(), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd'), goal = dotsDailyGoal_();
+  const c = dotsAreasSheet_(ss).getRange('I2:J2').getValues()[0];
+  let start = dotsDateKey_(c[0], tz), end = dotsDateKey_(c[1], tz);
+  if (!start) { start = Utilities.formatDate(new Date(now.getTime() - 6 * 86400000), tz, 'yyyy-MM-dd'); end = ''; }
+  const dayN = k => Math.round((new Date(k + 'T12:00:00') - new Date(start + 'T12:00:00')) / 86400000);
+  const keyOf = n => dotsShift_(start, n);
+  const weeks = end ? Math.max(1, Math.ceil((dayN(end) + 1) / 7)) : 12;
+  const todayN = dayN(today), nowWeek = Math.max(0, Math.min(weeks - 1, Math.floor(todayN / 7)));
+  const from = range === 'today' ? today : range === 'week' ? keyOf(nowWeek * 7) : start;
+
+  // Sessions: water per day, and today's sessions for the clean stretch.
+  const water = {}, todaySess = [];
+  const se = ss.getSheetByName('Sessions');
+  if (se && se.getLastRow() > 1) {
+    const n = se.getLastRow() - 1, v = se.getRange(2, 1, n, 8).getValues(), dv = se.getRange(2, 2, n, 2).getDisplayValues();
+    v.forEach((r, i) => {
+      const d = dotsDateKey_(r[0], tz);
+      if (!d || d < from || d > today) return;
+      water[d] = (water[d] || 0) + (Number(r[3]) || 0);
+      if (d === today) todaySess.push({ id: String(r[7] || ''), a: dotsHm_(dv[i][0]), b: dotsHm_(dv[i][1]) });
+    });
+  }
+  const live = dotsSession_();
+  if (live.id && live.start && Utilities.formatDate(new Date(live.start), tz, 'yyyy-MM-dd') === today) {
+    const hm = d => { const p = Utilities.formatDate(d, tz, 'H:m').split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+    todaySess.push({ id: live.id, a: hm(new Date(live.start)), b: hm(new Date(live.pausedAt || Date.now())), live: true });
+  }
+
+  // Dots: weeds per day and kind.
+  const tags = {}, todayDots = [];
+  const sh = ss.getSheetByName('Dots');
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(sh.getLastRow() - 1, 8000);
+    sh.getRange(sh.getLastRow() - n + 1, 1, n, 9).getValues().forEach(r => {
+      if (!(r[0] instanceof Date)) return;
+      const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+      if (d < from || d > today) return;
+      const tag = String(r[5] || '');
+      (tags[d] = tags[d] || []).push(tag);
+      if (d === today) {
+        const p = Utilities.formatDate(r[0], tz, 'H:m').split(':');
+        todayDots.push({ min: Number(p[0]) * 60 + Number(p[1]), area: String(r[3] || ''), tag, sess: String(r[8] || '') });
+      }
+    });
+  }
+  const pct = d => water[d] ? Math.max(0, Math.round(((water[d] || 0) - dotsDrink_(tags[d] || [])) / goal * 100)) : (tags[d] ? 0 : null);
+
+  if (range === 'today') {
+    // Longest clean stretch: the longest run of watering with no weed noticed.
+    let best = null;
+    todaySess.forEach(s => {
+      if (s.a == null || s.b == null) return;
+      const b = s.b < s.a ? s.b + 1440 : s.b;
+      const pts = [s.a].concat(todayDots.filter(d => d.sess && d.sess === s.id).map(d => d.min).filter(m => m >= s.a && m <= b)).concat([b]).sort((x, y) => x - y);
+      for (let i = 1; i < pts.length; i++) {
+        const len = pts[i] - pts[i - 1];
+        if (!best || len > best.min) best = { min: len, from: dotsHmLabel_(pts[i - 1]), to: dotsHmLabel_(pts[i] % 1440) };
+      }
+    });
+    let revisit = 0;
+    const rv = ss.getSheetByName('Revision');
+    if (rv && rv.getLastRow() > 1) {
+      rv.getRange(2, 1, rv.getLastRow() - 1, 9).getValues().forEach(r => {
+        const d = dotsDateKey_(r[0], tz);
+        if (r[2] && d <= today && r[5] !== true && !String(r[8] || '')) revisit++;
+      });
+    }
+    const byArea = {};
+    todayDots.forEach(d => { const a = d.area || 'No area'; byArea[a] = (byArea[a] || 0) + 1; });
+    const kinds = {};
+    todayDots.forEach(d => { const t = d.tag || 'No name'; kinds[t] = (kinds[t] || 0) + 1; });
+    const main = Object.keys(kinds).filter(k => k !== 'No name').sort((a, b) => kinds[b] - kinds[a])[0] || '';
+    return { range, water: water[today] || 0, liveId: live.id || '', goal, weeds: todayDots.length, clean: best, revisit,
+      main, mainN: main ? kinds[main] : 0,
+      areas: Object.keys(byArea).sort((a, b) => byArea[b] - byArea[a]).map(a => ({ area: a, n: byArea[a] })) };
+  }
+
+  // Week or cycle: one column per day (week) or per week (cycle).
+  const cols = [], slots = range === 'week' ? 7 : weeks;
+  for (let i = 0; i < slots; i++) {
+    const days = range === 'week' ? [nowWeek * 7 + i] : [0, 1, 2, 3, 4, 5, 6].map(k => i * 7 + k);
+    const keys = days.filter(n => n <= todayN).map(keyOf);
+    const label = range === 'week' ? Utilities.formatDate(new Date(keyOf(days[0]) + 'T12:00:00'), tz, 'EEE').charAt(0) : 'W' + (i + 1);
+    if (!keys.length) { cols.push({ label, pct: null, stage: -1, weeds: 0, future: true, now: false }); continue; }
+    const ps = keys.map(pct).filter(p => p != null);
+    const p = ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / (range === 'week' ? ps.length : keys.length)) : null;
+    const w = keys.reduce((a, k) => a + (tags[k] || []).length, 0);
+    cols.push({ label, pct: p, stage: dotsStage_(p), weeds: w, future: false, now: range === 'week' ? keys[0] === today : i === nowWeek, blooms: keys.filter(k => (pct(k) || 0) >= GARDEN.fullBloom).length });
+  }
+  // Weeds by kind, one count per column up to now.
+  const per = {};
+  cols.forEach((col, i) => {
+    if (col.future) return;
+    const days = range === 'week' ? [nowWeek * 7 + i] : [0, 1, 2, 3, 4, 5, 6].map(k => i * 7 + k);
+    days.filter(n => n <= todayN).map(keyOf).forEach(k => (tags[k] || []).forEach(t => {
+      t = t || 'No name';
+      per[t] = per[t] || cols.filter(c => !c.future).map(() => 0);
+      per[t][i]++;
+    }));
+  });
+  const kinds = Object.keys(per).map(k => {
+    const v = per[k], L = v.length, half = Math.max(1, Math.min(3, Math.floor(L / 2)));
+    const nowS = v.slice(L - half).reduce((a, b) => a + b, 0), prevS = v.slice(Math.max(0, L - 2 * half), L - half).reduce((a, b) => a + b, 0);
+    let state = dotsWeedState_(nowS, prevS);
+    if (L < 2) state = 'new';
+    return { tag: k, counts: v, total: v.reduce((a, b) => a + b, 0), state };
+  }).sort((a, b) => b.total - a.total).slice(0, 6);
+  const day = dotsDay_(ss);
+  return { range, cols, kinds, blooms: cols.reduce((a, c) => a + (c.blooms || 0), 0), streak: day.streak, week: nowWeek + 1, weeks };
 }
