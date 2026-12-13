@@ -234,17 +234,24 @@ function getTonight() {
   const key = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const out = [];
   if (rv.getLastRow() > 1) {
-    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, DOTS.revHead.length).forEach((r, i) => {
+    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, 12).forEach((r, i) => {
       const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
       // Today's moments, plus earlier ones not yet replayed.
       if (d === key || r[5] !== true) {
         out.push({ row: i + 2, key: String(r[1] || ''), date: d, today: d === key, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6],
-          replay: dotsReplay_(rv, i + 2), weed: rv.getLastColumn() >= 10 ? String(rv.getRange(i + 2, 10).getValue() || '') : '' });
+          replay: String(r[8] || ''), weed: String(r[9] || ''), anchors: dotsWords_(r[10]), felt: String(r[11] || '') });
       }
     });
   }
+  // Which area each moment came from, so the card can lead with it.
+  const dsh = ss.getSheetByName('Dots');
+  out.forEach(m => {
+    const k = m.key, mm = /^(?:dot|burst):(\d+)$/.exec(k), rp = /^rep:([^|]*)\|/.exec(k);
+    if (rp) m.area = rp[1];
+    else if (mm && dsh && Number(mm[1]) <= dsh.getLastRow()) m.area = String(dotsRead_(dsh, Number(mm[1]), 4, 1, 1)[0][0] || '');
+  });
   out.sort((a, b) => (a.replayed - b.replayed) || (a.source === 'Suggested' ? -1 : 1) - (b.source === 'Suggested' ? -1 : 1));
-  return { moments: out, today: dotsToday_(ss), digest: dotsDigest_(ss, 7) };
+  return { moments: out, today: dotsToday_(ss), digest: dotsDigest_(ss, 7), words: dotsAnchorWords_(ss), areas: dotsAreas_(ss) };
 }
 
 /** Saves one revision moment. */
@@ -272,11 +279,10 @@ function getRevisionHistory(days) {
   const since = Utilities.formatDate(new Date(Date.now() - (days || 21) * 86400000), tz, 'yyyy-MM-dd');
   const out = [];
   if (rv.getLastRow() > 1) {
-    const w = Math.max(9, Math.min(rv.getLastColumn(), 9));
-    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, w).forEach((r, i) => {
+    dotsRead_(rv, 2, 1, rv.getLastRow() - 1, 12).forEach((r, i) => {
       const d = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]);
       if (d < since || !r[2]) return;
-      out.push({ row: i + 2, date: d, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6], replay: String(r[8] || (r[5] === true ? 'Yes' : '')) });
+      out.push({ row: i + 2, date: d, moment: r[2], source: r[3], what: r[4], replayed: r[5] === true, ifthen: r[6], replay: String(r[8] || (r[5] === true ? 'Yes' : '')), weed: String(r[9] || ''), anchors: dotsWords_(r[10]), felt: String(r[11] || '') });
     });
   }
   return out.reverse();
@@ -1158,7 +1164,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind', 'saveMeet', 'getPulls'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1383,7 +1389,7 @@ function dotsUPGet_(k) {
   return k in DOTS_MEMO.up ? DOTS_MEMO.up[k] : null;
 }
 
-const DOTS_READ_ONLY = ['dotsInit', 'getGarden', 'getDay', 'getDetails', 'getTonight', 'getStats', 'getBalance', 'getRevisionEffect', 'getRevisionHistory', 'getSetup', 'dotsPing'];
+const DOTS_READ_ONLY = ['dotsInit', 'getGarden', 'getDay', 'getDetails', 'getTonight', 'getStats', 'getBalance', 'getRevisionEffect', 'getRevisionHistory', 'getSetup', 'dotsPing', 'getPulls'];
 
 // ---------- goal plants ----------
 // Each area is a flower (short goal), sunflower (medium, needs twice the water) or apple tree
@@ -1537,8 +1543,54 @@ function dotsBoost_(ss) {
 // ---------- revision: edit, remove, swap ----------
 
 function dotsRevHeaders_(rv) {
-  if (rv.getRange('I1').getValue() === '') rv.getRange('I1').setValue('Replay').setFontWeight('bold').setBackground('#f3f3f3');
-  if (rv.getRange('J1').getValue() === '') rv.getRange('J1').setValue('Weed').setFontWeight('bold').setBackground('#f3f3f3');
+  const h = rv.getRange('I1:L1').getValues()[0], want = ['Replay', 'Weed', 'Anchors', 'How it felt'];
+  if (want.some((x, i) => h[i] === '')) rv.getRange('I1:L1').setValues([want.map((x, i) => h[i] || x)]).setFontWeight('bold').setBackground('#f3f3f3');
+}
+
+// ---------- anchors ----------
+// The words you choose in revision for the state you met a moment as. Kept per moment in Revision
+// column K (comma separated) with a short "how it felt" note in column L.
+
+function dotsWords_(v) {
+  return String(v || '').split(',').map(x => x.trim()).filter(String);
+}
+
+/** Every anchor word you've used, most used first. */
+function dotsAnchorWords_(ss) {
+  const rv = ss.getSheetByName('Revision'), n = {};
+  if (rv && rv.getLastRow() > 1) dotsRead_(rv, 2, 11, rv.getLastRow() - 1, 1).forEach(r => dotsWords_(r[0]).forEach(w => {
+    const k = w.toLowerCase(); n[k] = n[k] || { word: w, n: 0 }; n[k].n++;
+  }));
+  return Object.values(n).sort((a, b) => b.n - a.n);
+}
+
+/** Saves what took over (weed), the anchor words you chose and how it felt. */
+function saveMeet(row, weed, anchors, felt) {
+  const rv = SpreadsheetApp.getActive().getSheetByName('Revision');
+  row = dotsRevRow_(rv, row); dotsRevHeaders_(rv);
+  const words = (Array.isArray(anchors) ? anchors : dotsWords_(anchors)).map(x => String(x).replace(/,/g, ' ').trim().slice(0, 40)).filter(String);
+  rv.getRange(row, 10, 1, 3).setValues([[String(weed || ''), words.join(', '), String(felt || '').trim()]]);
+  return true;
+}
+
+/** Grow → Revision: what pulls you (this week vs last) and the anchor words you choose instead. */
+function getPulls() {
+  const ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), w1 = dotsShift_(today, -6), w0 = dotsShift_(today, -13);
+  const now = {}, prev = {};
+  const sh = ss.getSheetByName('Dots');
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(sh.getLastRow() - 1, 4000);
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 6).forEach(r => {
+      if (!(r[0] instanceof Date)) return;
+      const d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), t = String(r[5] || '') || 'No name';
+      if (d >= w1 && d <= today) now[t] = (now[t] || 0) + 1;
+      else if (d >= w0 && d < w1) prev[t] = (prev[t] || 0) + 1;
+    });
+  }
+  const pulls = Object.keys(Object.assign({}, now, prev)).map(t => ({ tag: t, now: now[t] || 0, prev: prev[t] || 0 }))
+    .sort((a, b) => (b.now - a.now) || (b.prev - a.prev)).slice(0, 8);
+  return { pulls, anchors: dotsAnchorWords_(ss).slice(0, 10) };
 }
 
 function dotsRevRow_(rv, row) {

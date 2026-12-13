@@ -242,6 +242,13 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.plh{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}.plh em{font-style:normal;letter-spacing:0;text-transform:none;font-size:11px}
+.pl{margin-top:11px}.pl .t{display:flex;justify-content:space-between;font-size:14px}.pl .t em{font-style:normal;font-size:11.5px;color:var(--sub)}.pl .b{height:6px;border-radius:3px;background:var(--chip);position:relative;margin-top:5px}.pl .b i{position:absolute;left:0;top:0;height:6px;border-radius:3px}
+.rh1{font-family:var(--serif);font-size:25px;line-height:1.12;margin-top:4px}.rh2{font-size:13px;color:var(--tx);opacity:.55;margin-top:3px;line-height:1.35}
+.wchs,.achs{display:flex;flex-wrap:wrap;gap:6px}.wch,.ach{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:14px;border:0;background:var(--chip);color:var(--sub);font:inherit;font-size:12.5px;cursor:pointer}
+.wch.on{color:var(--tx)}.ach.on{color:var(--tx);background:color-mix(in srgb,var(--leaf) 22%,transparent);box-shadow:0 0 0 1px var(--leaf)}.ach.add{background:transparent;border:.5px dashed var(--line)}
+.achIn{padding:6px 11px;border-radius:14px;border:.5px solid var(--leaf);background:transparent;color:var(--tx);font:inherit;font-size:12.5px;outline:none;width:150px}
+.rFelt{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:var(--chip);color:var(--tx);font:inherit;font-size:13px;padding:9px 11px;resize:none;outline:none}
 .kpick{display:flex;gap:6px}.kpick button{flex:1;border-radius:14px;padding:8px 4px;background:transparent;border:.5px solid var(--line);color:var(--tx);font:inherit;cursor:pointer}.kpick button.on{background:var(--card);border:1px solid var(--acc)}
 .kpick b{display:block;font-size:12px;font-weight:500;margin-top:2px}.kpick span{display:block;font-size:9.5px;color:var(--sub);line-height:1.25;margin-top:2px}
 .mhero{margin-top:8px}.mtitle{text-align:center;font-family:var(--serif);font-size:20px;margin-top:4px}.msub{text-align:center;font-size:12px;color:var(--sub);margin-top:2px}
@@ -683,11 +690,18 @@ function showLapse(G,i){const a=G.areas[i];if(!a)return;let cum=0;
   $('lapse').innerHTML=`<div class="sec">${esc(a.name)} · the cycle so far</div><div style="display:grid;grid-template-columns:repeat(${frames.length>4?3:2},1fr);gap:8px">${frames.join('')}</div>`;
   $('lapse').scrollIntoView({behavior:'smooth',block:'start'})}
 
-function loadRevEffect(){$('growBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
-  run('getRevisionEffect').then(E=>{const acc='var(--accTx)';
+// Grow → Revision: what pulls you (faded red, last week faint behind) and the anchor words you choose (green).
+function drawPulls(P){const box=$('pullsBox');if(!box||!P)return;const red=DARK?'#E7A39B':'#D9958C',grn=DARK?'#8CC895':'#7FAE7E';
+  const row=(w,pct,col,right,ghost)=>`<div class="pl"><div class="t"><span>${esc(w)}</span><em>${right}</em></div><div class="b">${ghost!=null?`<i style="width:${ghost}%;background:${col};opacity:.25"></i>`:''}<i style="width:${pct}%;background:${col};opacity:.9"></i></div></div>`;
+  const pm=Math.max(1,...P.pulls.map(x=>Math.max(x.now,x.prev))),am=Math.max(1,...P.anchors.map(x=>x.n));
+  box.innerHTML=`<div class="today" style="margin-top:4px"><div class="plh"><span>What pulls me</span><em>this week · last week faint</em></div>${P.pulls.map(x=>row(x.tag,x.now/pm*100,red,x.now,x.prev/pm*100)).join('')||'<div class="ft">No weeds in the last two weeks.</div>'}</div>
+    <div class="today"><div class="plh"><span>What I choose instead</span><em>times chosen</em></div>${P.anchors.map(x=>row(x.word,x.n/am*100,grn,x.n)).join('')||'<div class="ft">In tonight\'s revision, pick the words for the state you chose. They grow here.</div>'}</div>
+    <div class="ft" style="font-size:11.5px;color:var(--sub);margin:10px 2px 16px;line-height:1.4">Red lines shrink as pulls show up less. Green lines grow each time you choose a word.</div>`}
+function loadRevEffect(){$('growBody').innerHTML='<div id="pullsBox"></div><div class="muted" style="text-align:center">Loading…</div>';const PP=run('getPulls').catch(()=>null);PP.then(drawPulls);
+  run('getRevisionEffect').then(E=>{setTimeout(()=>PP.then(drawPulls),0);const acc='var(--accTx)';
     const head=(l,r)=>`<div class="hd" style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:.5px solid var(--line);padding-bottom:6px"><span style="font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)">${l}</span><b style="font-size:13px;color:${acc}">${r}</b></div>`;
     if(E.nights<E.need){const dots=Array.from({length:E.need},(_,k)=>`<span style="${k<E.nights?'background:color-mix(in srgb,var(--accTx) 16%,transparent);color:var(--accTx)':'border:.5px dashed var(--mut);color:var(--mut)'}">${k<E.nights?'✦':''}</span>`).join('');
-      $('growBody').innerHTML=`<div class="gh">Revision effect</div><div class="today">${head('Revision effect','<span style="color:var(--sub);font-weight:600">building</span>')}<div class="nightdots">${dots}</div><div class="ft">${E.nights} revision night${E.nights===1?'':'s'} so far. ${E.need-E.nights} more and the boost shows up here.</div></div>
+      $('growBody').innerHTML='<div id="pullsBox"></div>'+`<div class="gh">Revision effect</div><div class="today">${head('Revision effect','<span style="color:var(--sub);font-weight:600">building</span>')}<div class="nightdots">${dots}</div><div class="ft">${E.nights} revision night${E.nights===1?'':'s'} so far. ${E.need-E.nights} more and the boost shows up here.</div></div>
         <div class="muted" style="margin-top:12px">A revision night is a day where you replayed at least one moment or wrote an if-then. Revision adds no water; this page shows what it does to your focused days and your weeds.</div>`;return}
     const N=E.nextDay,lift=N.after!=null&&N.without!=null?N.after-N.without:null;
     const c1=`<div class="today">${head('The next day',lift==null?'—':(lift>=0?'+':'')+lift+'% boost')}
@@ -697,7 +711,7 @@ function loadRevEffect(){$('growBody').innerHTML='<div class="muted" style="text
     const rows=E.weeds.map(w=>`<div class="wrow"><div class="t"><span>${esc(w.tag)} <i class="rv" style="display:inline;font-style:normal;color:var(--accTx)">✦</i></span><em>${w.before} → ${w.after}</em></div><i style="width:${w.before/mx*100}%;background:${color(w.tag)};opacity:.35"></i><i style="width:${Math.max(2,w.after/mx*100)}%;background:${color(w.tag)}"></i></div>`).join('')||'<div class="ft">No revised weed has had 3 days since its revision yet.</div>';
     const c2=`<div class="today" style="margin-top:10px">${head('Weeds you worked on',E.revisedChange==null?'—':(E.revisedChange>=0?E.revisedChange+'% less':(-E.revisedChange)+'% more'))}${rows}
       <div class="ft">The 7 days before you first revised each weed, then the days since (scaled to a week). ${E.revisedChange!=null?`Revised weeds came back ${E.revisedChange>=0?E.revisedChange+'% less':(-E.revisedChange)+'% more'}`:''}${E.otherChange!=null?`; the others ${E.otherChange>=0?E.otherChange+'% less':(-E.otherChange)+'% more'}.`:'.'}</div></div>`;
-    $('growBody').innerHTML=`<div class="gh">Revision effect</div>${c1}${c2}`})
+    $('growBody').innerHTML='<div id="pullsBox"></div>'+`<div class="gh">Revision effect</div>${c1}${c2}`})
   .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
 
 // ---------- balance ----------
@@ -963,8 +977,19 @@ document.querySelectorAll('#rvSeg span').forEach(x=>x.onclick=()=>{document.quer
 const tagIn=t=>S.tags.find(x=>String(t||'').indexOf(x.key)>=0);
 const splitIf=t=>{const m=/^\s*if\s+(.*?)\s+then\s+(.*)$/i.exec(t||'');return m?[m[1],m[2]]:['',t||'']};
 function loadTonight(){if(RV.view==='hist')return loadHistory();$('rvBody').innerHTML='<div class="muted" style="text-align:center">Loading…</div>';
-  run('getTonight').then(T=>{RV.list=T.moments.filter(m=>!m.replayed||m.today);RV.today=T.today;if(RV.i==null){RV.i=RV.list.findIndex(m=>!m.replayed&&!m.replay);if(RV.i<0)RV.i=RV.list.length}RV.edit=null;drawRev()})
+  run('getTonight').then(T=>{RV.list=T.moments.filter(m=>!m.replayed||m.today);RV.today=T.today;RV.words=T.words||[];RV.areas=T.areas||S.areas;if(RV.i==null){RV.i=RV.list.findIndex(m=>!m.replayed&&!m.replay);if(RV.i<0)RV.i=RV.list.length}RV.edit=null;drawRev()})
     .catch(e=>$('rvBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+// ---------- revision card helpers ----------
+function momentHead(m){const areas=(RV.areas||S.areas||[]).slice().sort((a,b)=>b.length-a.length),txt=String(m.moment||''),tagKeys=S.tags.map(t=>t.key.toLowerCase());
+  const area=m.area||areas.find(a=>a&&txt.toLowerCase().includes(a.toLowerCase()))||'';let time='',parts=txt.split(' · ').map(x=>x.trim()).filter(String);
+  parts=parts.filter(p=>{if(/^\d{1,2}:\d{2}\s*[ap]\.?m?\.?$/i.test(p)){time=p;return false}if(area&&p.toLowerCase()===area.toLowerCase())return false;
+    if(p.split(',').every(x=>tagKeys.includes(x.trim().toLowerCase())))return false;return true});
+  parts=parts.map(p=>p.replace(/^Burst:\s*(\d+)\s*dots?\s*in/i,(_,n)=>n+' weeds in').replace(new RegExp('\\s+in\\s+'+area.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),area?'':'$&'));
+  const title=area||parts.shift()||'Moment';
+  return {title,sub:parts.join(' · '),top:[time,m.today?'today':fmt(m.date),m.source==='Suggested'?'':m.source].filter(String).join(' · ')}}
+function weedCands(m){const t=String(m.moment||'').toLowerCase();let c=S.tags.filter(x=>t.includes(x.key.toLowerCase())).map(x=>x.key);
+  if(m.weed&&!c.includes(m.weed))c.unshift(m.weed);return c.length?c:S.tags.map(x=>x.key)}
+function anchorList(m){const L=(RV.words||[]).map(x=>x.word).slice(0,10);(m.anchors||[]).forEach(a=>{if(!L.some(x=>x.toLowerCase()===a.toLowerCase()))L.push(a)});return L}
 function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
   const others=(RV.today||[]).filter(d=>!inRev.has('dot:'+d.row)).slice().reverse();
   const card=(m,k)=>{const t=(m.weed&&S.tags.find(x=>x.key===m.weed))||tagIn(m.moment),rep=(/×(\d+)/.exec(m.moment)||[])[1],[a,b]=splitIf(m.ifthen),ans=m.replay||(m.replayed?'Yes':'');
@@ -972,14 +997,15 @@ function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
       <label class="fld"><small>Moment</small><input class="eM" value="${esc(m.moment)}"></label>
       <label class="fld"><small>Weed</small><select class="eW" style="width:100%;border:0;background:transparent;color:var(--tx);font:inherit;font-size:14px;outline:none"><option value="">—</option>${S.tags.map(x=>`<option ${t&&t.key===x.key?'selected':''}>${esc(x.key)}</option>`).join('')}</select></label>
       <label class="fld"><small>What actually happened</small><input class="eWh" value="${esc(m.what||'')}" placeholder="Optional"></label>
-      <div class="rq">Replayed as the new self?</div><div class="yn">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
-      <div class="ifthen" style="margin-top:8px"><label><span>If</span><input class="rIf" value="${esc(a)}" placeholder="it comes up again"></label><label><span>then</span><input class="rThen" value="${esc(b)}" placeholder="what you'll do instead"></label></div>
       <div class="rnav" style="margin-top:12px"><button class="danger rdel" style="margin:0">${RV.armed===k?'Tap again to remove':'Remove moment'}</button><button class="link rswap" style="color:var(--accTx);font-size:13px">⇄ Swap for another</button></div></div>`;
-    return `<div class="rcard" data-k="${k}"><div class="rtop"><span>${m.today?'Today':esc(fmt(m.date))} · ${esc(m.source)}</span><button class="link redit" style="color:var(--sub);font-size:14px">✎</button></div>
-      <div class="mom">${esc(m.moment)}</div>
-      ${t?`<div style="margin-top:6px"><span class="pill2" style="background:${t.color}22;color:${t.color}">${esc(t.key)}</span>${rep?` <span class="pill2" style="background:${t.color}22;color:${t.color}">×${rep}</span>`:''}</div>`:''}
-      <div class="rq">Replayed as the new self?</div><div class="yn">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
-      <div class="ifthen" style="margin-top:8px"><label><span>If</span><input class="rIf" value="${esc(a)}" placeholder="it comes up again"></label><label><span>then</span><input class="rThen" value="${esc(b)}" placeholder="what you'll do instead"></label></div></div>`};
+    const H=momentHead(m),cands=weedCands(m),wsel=m.weed||(cands[0]||''),words=anchorList(m),A=m.anchors||[];
+    return `<div class="rcard" data-k="${k}"><div class="rtop"><span>${esc(H.top)}</span><button class="link redit" style="color:var(--sub);font-size:14px">✎</button></div>
+      <div class="rh1">${esc(H.title)}</div>${H.sub?`<div class="rh2">${esc(H.sub)}</div>`:''}
+      <div class="rq">Taken over by</div><div class="wchs">${cands.map(x=>{const c=color(x);return `<button class="wch${x===wsel?' on':''}" data-w="${esc(x)}" style="${x===wsel?`background:${c}2e;box-shadow:0 0 0 1px ${c}`:''}">${weedIcon(c).replace('width="16" height="16"','width="12" height="12"')}${esc(x)}</button>`}).join('')}</div>
+      <div class="rq">What I chose instead</div><div class="achs">${words.map(w=>`<button class="ach${A.some(a=>a.toLowerCase()===w.toLowerCase())?' on':''}" data-a="${esc(w)}">${esc(w)}</button>`).join('')}<button class="ach add">+ word</button></div>
+      <div class="rq">How it felt</div><textarea class="rFelt" rows="2" placeholder="Meeting it as the new state felt…">${esc(m.felt||'')}</textarea>
+      <div class="rq">Replayed it as the new state?</div><div class="yn">${['Yes','Partly','Not yet'].map(x=>`<button class="v${x==='Yes'?'Yes':x==='Partly'?'Partial':'No'} ${ans===x?'on':''}">${x}</button>`).join('')}</div>
+      ${m.ifthen?`<div class="ft" style="font-size:11px;color:var(--sub);margin-top:8px">Earlier plan: ${esc(m.ifthen)}</div>`:''}</div>`};
   const doneN=L.filter(m=>m.replay&&m.replay!=='Not yet'||m.replayed).length;
   const end=`<div class="rcard rend"><div class="mom" style="margin-top:0">${L.length?(doneN===L.length?"That's all for now":doneN+' of '+L.length+' replayed'):'Nothing to revisit yet'}</div>
     <div class="ft" style="font-size:12px;color:var(--sub);margin-top:6px">${L.length?'Swipe back to any moment to change it.':'Add one from today, or write your own.'}</div>
@@ -994,14 +1020,20 @@ function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
   car.onscroll=()=>{clearTimeout(pos.t);pos.t=setTimeout(pos,60)};
   document.querySelectorAll('#rvDots i').forEach(x=>x.onclick=()=>car.scrollTo({left:(+x.dataset.k)*(car.firstElementChild.offsetWidth+10),behavior:'smooth'}));
   requestAnimationFrame(()=>{car.scrollLeft=Math.min(RV.i||0,n-1)*(car.firstElementChild.offsetWidth+10);pos()});
-  const save=(m,el)=>{const f=el.querySelector('.rIf').value.trim(),th=el.querySelector('.rThen').value.trim();m.ifthen=f||th?('If '+(f||'…')+' then '+(th||'…')):'';
-    run('saveRevision',m.row,m.what||'',m.replay==='Yes',m.ifthen,m.replay||'').catch(e=>hint(e.message,4000))};
+  const save=m=>run('saveRevision',m.row,m.what||'',m.replay==='Yes',m.ifthen||'',m.replay||'').catch(e=>hint(e.message,4000));
+  const meet=m=>{clearTimeout(m._t);m._t=setTimeout(()=>run('saveMeet',m.row,m.weed||'',m.anchors||[],m.felt||'').catch(e=>hint(e.message,4000)),500)};
   car.querySelectorAll('.rcard[data-k]').forEach(el=>{const k=+el.dataset.k,m=L[k];
-    el.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{m.replay=b.textContent;m.replayed=m.replay==='Yes';el.querySelectorAll('.yn button').forEach(y=>y.classList.toggle('on',y===b));save(m,el)});
-    el.querySelectorAll('.rIf,.rThen').forEach(x=>x.onchange=()=>save(m,el));
+    el.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{m.replay=b.textContent;m.replayed=m.replay==='Yes';el.querySelectorAll('.yn button').forEach(y=>y.classList.toggle('on',y===b));save(m)});
+    el.querySelectorAll('.wch').forEach(b=>b.onclick=()=>{m.weed=b.dataset.w;el.querySelectorAll('.wch').forEach(y=>{const on=y===b,c=color(y.dataset.w);y.classList.toggle('on',on);y.style.background=on?c+'2e':'';y.style.boxShadow=on?'0 0 0 1px '+c:''});meet(m)});
+    const togA=b=>{const w=b.dataset.a;m.anchors=m.anchors||[];const ix=m.anchors.findIndex(a=>a.toLowerCase()===w.toLowerCase());if(ix>=0)m.anchors.splice(ix,1);else m.anchors.push(w);b.classList.toggle('on',ix<0);meet(m)};
+    el.querySelectorAll('.ach[data-a]').forEach(b=>b.onclick=()=>togA(b));
+    const ad=el.querySelector('.ach.add');if(ad)ad.onclick=()=>{const inp=document.createElement('input');inp.className='achIn';inp.placeholder='a word or phrase';ad.replaceWith(inp);inp.focus();
+      const go=()=>{const v=inp.value.trim().replace(/,/g,' ').slice(0,40);if(v){m.anchors=(m.anchors||[]).concat(v);if(!RV.words.some(x=>x.word.toLowerCase()===v.toLowerCase()))RV.words.push({word:v,n:0});meet(m)}RV.i=k;drawRev()};
+      inp.onkeydown=e=>{if(e.key==='Enter')go()};inp.onblur=go};
+    const fe=el.querySelector('.rFelt');if(fe)fe.oninput=()=>{m.felt=fe.value;meet(m)};
     const ed=el.querySelector('.redit');if(ed)ed.onclick=()=>{RV.edit=k;RV.armed=null;RV.i=k;drawRev()};
     const dn=el.querySelector('.rdone');if(dn)dn.onclick=()=>{m.moment=el.querySelector('.eM').value.trim()||m.moment;m.weed=el.querySelector('.eW').value;m.what=el.querySelector('.eWh').value.trim();
-      save(m,el);run('editMoment',m.row,m.moment,m.weed,m.what).catch(e=>hint(e.message,4000));RV.edit=null;drawRev()};
+      run('editMoment',m.row,m.moment,m.weed,m.what).catch(e=>hint(e.message,4000));RV.edit=null;drawRev()};
     const dl=el.querySelector('.rdel');if(dl)dl.onclick=()=>{if(RV.armed!==k){RV.armed=k;dl.textContent='Tap again to remove';return}RV.edit=null;RV.armed=null;run('deleteMoment',m.row).then(loadTonight).catch(e=>hint(e.message,4000))};
     const sw=el.querySelector('.rswap');if(sw)sw.onclick=()=>openSwap(m)});
   const add=()=>{const v=$('addIn').value.trim();if(v)run('addMoment',v).then(loadTonight)};$('addGo').onclick=add;$('addIn').onkeydown=e=>{if(e.key==='Enter')add()};
