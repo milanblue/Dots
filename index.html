@@ -515,8 +515,8 @@ function drawActNote(edit){const v=$('act').value,a=$('area').value,n=detailNow(
     const ok=()=>{const t=$('anIn').value.trim();
       if(v){S.doingNotes=S.doingNotes||{};(S.doingNotes[a]=S.doingNotes[a]||{})[v]=t;run('setDoingNote',a,v,t).then(r=>{S.doingNotes=r}).catch(e=>hint(e.message,4000))}
       else{S.detail=t;run('setDetail',t).catch(e=>hint(e.message,4000))}
-      drawActNote()};
-    $('anOk').onclick=ok;$('anIn').onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')drawActNote()};setTimeout(()=>$('anIn').focus(),0);return}
+      if(document.activeElement)document.activeElement.blur();drawActNote()};
+    $('anOk').onclick=e=>{e.stopPropagation();ok();$('anIn')&&$('anIn').blur()};$('anIn').onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')drawActNote()};setTimeout(()=>$('anIn').focus(),0);return}
   el.className='actNote'+(n?'':' add');el.textContent=n?n+'  ✎':'+ details (optional)';el.onclick=e=>{e.stopPropagation();drawActNote(true)}}
 function drawMenu(){const area=$('area').value,list=(S.doing||{})[area]||[],cur=$('act').value;
   $('actMenu').innerHTML=`<div class="mi none ${cur?'':'on'}" data-v="">None</div>`+list.map(x=>`<div class="mi ${x===cur?'on':''}" data-v="${esc(x)}"><span>${esc(x)}</span><b data-x="${esc(x)}" title="Remove from list">×</b></div>`).join('')+
