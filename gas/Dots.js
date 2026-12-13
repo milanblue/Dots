@@ -78,7 +78,7 @@ function dotsInitData_(ss) {
     doingNotes: dotsDoingNotes_(ss),
     chipSecs: dotsChipSecs_(),
     detail: dotsUPGet_('dotsDetail') || '',
-    kinds: dotsKinds_(),
+    kinds: dotsKinds_(), plans: dotsJSON_('dotsPlans'), mantras: dotsJSON_('dotsMantras'), goals: dotsJSON_('dotsGoals'), words: dotsAnchorWords_(ss).slice(0, 8), rules: getRules(),
     garden: getGarden(),
     day: dotsDay_(ss),
     boost: dotsBoost_(ss),
@@ -812,7 +812,7 @@ function getSetup() {
     (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
   });
   const c = dotsRead_(t, 'I2:J2')[0];
-  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(), kinds: dotsKinds_(),
+  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(), kinds: dotsKinds_(), plans: dotsJSON_('dotsPlans'), mantras: dotsJSON_('dotsMantras'), goals: dotsJSON_('dotsGoals'), rules: getRules(), doing: dotsDoing_(ss),
     sheet: { name: ss.getName(), url: ss.getUrl() },
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
 }
@@ -851,6 +851,10 @@ function saveArea(oldName, name, goal, date) {
       if (k[oldName]) { k[name] = k[oldName]; delete k[oldName]; p.setProperty('dotsKinds', JSON.stringify(k)); }
       const tr = dotsTrees_();
       if (tr[oldName]) { tr[name] = tr[oldName]; delete tr[oldName]; p.setProperty('dotsTrees', JSON.stringify(tr)); }
+      ['dotsMantras', 'dotsGoals'].forEach(key => { const o = dotsJSON_(key); if (o[oldName] != null) { o[name] = o[oldName]; delete o[oldName]; p.setProperty(key, JSON.stringify(o)); } });
+      const pl = dotsJSON_('dotsPlans'), npl = {};
+      Object.keys(pl).forEach(k => { const i = k.indexOf('|'); npl[k.slice(0, i) === oldName ? name + k.slice(i) : k] = pl[k]; });
+      p.setProperty('dotsPlans', JSON.stringify(npl));
     }
   } finally { lock.releaseLock(); }
   dotsAfterSetup_(ss);
@@ -1083,7 +1087,7 @@ function setDoingNote(area, task, text) {
 // ---------- after a session ----------
 
 /** Answers to "did I execute it?" and "did presence hold?" on the Sessions row just written. */
-function saveCheckin(row, executed, presence, note) {
+function saveCheckin(row, executed, presence, note, count) {
   const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Sessions');
   if (sh.getRange('I1').getValue() === '') {
     sh.getRange('I1:K1').setValues([['Executed', 'Presence', 'Notes']]).setFontWeight('bold').setBackground('#f3f3f3');
@@ -1092,6 +1096,10 @@ function saveCheckin(row, executed, presence, note) {
   row = Number(row);
   if (!(row >= 2 && row <= sh.getLastRow())) throw new Error('That session is no longer there.');
   sh.getRange(row, 9, 1, 3).setValues([[executed || '', presence || '', String(note || '').trim()]]);
+  if (count != null && count !== '') {
+    if (sh.getRange('L1').getValue() === '') sh.getRange('L1').setValue('Count').setFontWeight('bold').setBackground('#f3f3f3');
+    sh.getRange(row, 12).setValue(Number(count) || 0);
+  }
   return true;
 }
 
@@ -1164,7 +1172,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind', 'saveMeet', 'getPulls'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind', 'saveMeet', 'getPulls', 'savePlan', 'saveMantra', 'saveGoalCheck', 'saveRules', 'resetRules', 'getRules'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1235,6 +1243,7 @@ const GARDEN = { weedCost: 10, rootStep: 2, spreadFrom: 3, spreadExtra: 5, fullB
  * From the 3rd different kind of weed in a day, each new kind drinks 5 extra (spreading).
  */
 function dotsDrink_(tags) {
+  dotsRulesApply_();
   const count = {}, kinds = [];
   let total = 0;
   tags.forEach(t => {
@@ -1244,10 +1253,81 @@ function dotsDrink_(tags) {
     if (count[t] === 1) { kinds.push(t); if (kinds.length >= GARDEN.spreadFrom) d += GARDEN.spreadExtra; }
     total += d;
   });
-  return total;
+  return total * (GARDEN.scale == null ? 100 : GARDEN.scale) / 100;
+}
+
+// ---------- measurement settings ----------
+// One set for everything: a master scale for how much slips count, plus each value on its own.
+const DOTS_RULE_KEYS = ['scale', 'weedCost', 'rootStep', 'spreadFrom', 'spreadExtra', 'missed', 'fullBloom', 'lush'];
+const DOTS_RULE_DEFAULTS = { scale: 100, weedCost: 10, rootStep: 2, spreadFrom: 3, spreadExtra: 5, missed: 0, fullBloom: 85, lush: 95 };
+
+function dotsRulesApply_() {
+  if (dotsRulesApply_.done) return GARDEN;
+  dotsRulesApply_.done = true;
+  let r = {};
+  try { r = JSON.parse(dotsUPGet_('dotsRules') || '{}'); } catch (e) {}
+  DOTS_RULE_KEYS.forEach(k => { GARDEN[k] = r[k] != null && !isNaN(r[k]) ? Number(r[k]) : DOTS_RULE_DEFAULTS[k]; });
+  return GARDEN;
+}
+
+function getRules() {
+  dotsRulesApply_();
+  const o = {};
+  DOTS_RULE_KEYS.forEach(k => { o[k] = GARDEN[k]; });
+  o.minSession = dotsMinSession_();
+  return o;
+}
+
+function saveRules(r) {
+  const o = {};
+  DOTS_RULE_KEYS.forEach(k => { if (r && r[k] != null && !isNaN(r[k])) o[k] = Math.max(0, Math.min(k === 'scale' ? 200 : 1000, Number(r[k]))); });
+  PropertiesService.getUserProperties().setProperty('dotsRules', JSON.stringify(o));
+  if (r && r.minSession != null) saveMinSession(r.minSession);
+  dotsRulesApply_.done = false;
+  return getRules();
+}
+
+function resetRules() {
+  PropertiesService.getUserProperties().deleteProperty('dotsRules');
+  dotsRulesApply_.done = false;
+  return getRules();
+}
+
+// ---------- plans, mantras, goal checks ----------
+function dotsJSON_(k) { try { return JSON.parse(dotsUPGet_(k) || '{}'); } catch (e) { return {}; } }
+function dotsPutJSON_(k, v) { PropertiesService.getUserProperties().setProperty(k, JSON.stringify(v)); return v; }
+
+/** A task's practice plan: how often (per day or week), each time as minutes or a count with your own unit. */
+function savePlan(area, task, plan) {
+  const P = dotsJSON_('dotsPlans'), k = String(area) + '|' + String(task);
+  if (!plan) delete P[k];
+  else P[k] = {
+    kind: DOTS_KINDS[plan.kind] ? plan.kind : 'flower',
+    n: Math.max(0, Math.min(50, Math.round(Number(plan.n) || 0))),
+    per: plan.per === 'day' ? 'day' : 'week',
+    type: plan.type === 'count' ? 'count' : 'time',
+    amt: Math.max(0, Math.min(1000, Number(plan.amt) || 0)),
+    unit: String(plan.unit || '').trim().slice(0, 20),
+    desc: String(plan.desc || '').trim().slice(0, 400)
+  };
+  return dotsPutJSON_('dotsPlans', P);
+}
+
+function saveMantra(area, text) {
+  const M = dotsJSON_('dotsMantras');
+  M[String(area)] = String(text || '').trim().slice(0, 140);
+  return dotsPutJSON_('dotsMantras', M);
+}
+
+/** How a goal went, and whether it was done as the state. */
+function saveGoalCheck(area, outcome, state, note) {
+  const G = dotsJSON_('dotsGoals');
+  G[String(area)] = { outcome: String(outcome || ''), state: String(state || ''), note: String(note || '').trim(), at: new Date().toISOString() };
+  return dotsPutJSON_('dotsGoals', G);
 }
 
 function getGarden() {
+  dotsRulesApply_();
   const ss = SpreadsheetApp.getActive();
   dotsEnsure_(ss);
   const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
@@ -1290,14 +1370,19 @@ function getGarden() {
   const s = dotsSession_(), live = s.id ? Math.max(0, Math.round(((s.pausedAt || Date.now()) - s.start - s.pausedMs) / 60000)) : 0;
   const liveArea = dotsUPGet_('dotsArea') || '';
   if (live && A[liveArea]) A[liveArea].water[nowWeek] += live;
+  const plot = dotsPlot_(ss, { tz, start, dayN, nowWeek, today, areas, live, liveArea });
   const kinds = dotsKinds_(), trees = dotsTrees_();
   let treesDirty = false;
   const out = areas.map(a => {
-    const x = A[a];
-    const drink = x.water.map(() => 0);
-    Object.keys(x.dayTags).forEach(d => { const w = Math.floor(dayN(d) / 7); if (w >= 0 && w <= nowWeek) drink[w] += dotsDrink_(x.dayTags[d]); });
-    const g = x.water.map((m, i) => Math.max(0, Math.min(1, (m - drink[i]) / GARDEN.fullWeek)));
-    const kind = DOTS_KINDS[kinds[a]] ? kinds[a] : 'flower', K = DOTS_KINDS[kind];
+    const x = A[a], pa = plot[a] || { drink: x.water.map(() => 0), kept: x.water.map(() => null), tasks: [] };
+    const drink = pa.drink;
+    // Each week: presence (clean share of the time the timer ran) × practice kept (or time against a full week when nothing is planned).
+    const g = x.water.map((m, i) => {
+      if (!m) return 0;
+      const presence = Math.max(0, m - drink[i]) / m, kept = pa.kept[i];
+      return Math.max(0, Math.min(1, presence * (kept == null ? Math.min(1, m / GARDEN.fullWeek) : kept)));
+    });
+    const kind = DOTS_KINDS[kinds[a]] ? kinds[a] : 'tree', K = DOTS_KINDS[kind];
     let total = g.reduce((p, q) => p + q, 0);
     if (kind === 'tree') {                                   // a tree keeps last cycle's growth
       const r = trees[a] || { cycle: start, base: 0, last: 0 };
@@ -1310,7 +1395,9 @@ function getGarden() {
     const stage = Math.min(6, Math.floor(total / per));
     return { name: a, kind, water: x.water, weeds: x.weeds, drink, growth: g, total: Math.round(total * 100) / 100, stage,
       stageName: K.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % per) / per) * 100) / 100,
-      todayWeeds: x.todayWeeds, weekTags: x.weekTags,
+      todayWeeds: x.todayWeeds, weekTags: x.weekTags, tasks: pa.tasks,
+      presence: x.water[nowWeek] ? Math.round(Math.max(0, x.water[nowWeek] - drink[nowWeek]) / x.water[nowWeek] * 100) : null,
+      kept: pa.kept[nowWeek] == null ? null : Math.round(pa.kept[nowWeek] * 100),
       weedTags: Object.keys(Object.assign({}, x.last7, x.prev7)).map(t => {
         const now = x.last7[t] || 0, prev = x.prev7[t] || 0;
         return { tag: t, now, prev, state: dotsWeedState_(now, prev), lastSeen: x.lastSeen[t] || '' };
@@ -1318,6 +1405,75 @@ function getGarden() {
   });
   if (treesDirty) PropertiesService.getUserProperties().setProperty('dotsTrees', JSON.stringify(trees));
   return { week: nowWeek + 1, weeks, start, areas: out, rule: GARDEN };
+}
+
+/**
+ * The plot of each area: one plant per task. Only time with the timer running counts, and only slips
+ * tapped during a session cost water. A task with a plan is measured against it: how often (per day or
+ * week) and how much each time (minutes, or a count in your own unit from the Session done check-in).
+ */
+function dotsPlot_(ss, c) {
+  const P = dotsJSON_('dotsPlans'), doing = dotsDoing_(ss), W = c.nowWeek + 1, out = {};
+  const taskOf = v => String(v || '').split(' — ')[0].trim();
+  const T = {};
+  const get = (a, t) => {
+    T[a] = T[a] || {};
+    return T[a][t] = T[a][t] || { mins: Array(W).fill(0), count: Array(W).fill(0), sess: Array(W).fill(0), dayTags: {} };
+  };
+  c.areas.forEach(a => { (doing[a] || []).forEach(t => get(a, t)); });
+  Object.keys(P).forEach(k => { const i = k.indexOf('|'), a = k.slice(0, i); if (c.areas.indexOf(a) >= 0) get(a, k.slice(i + 1)); });
+  const se = ss.getSheetByName('Sessions');
+  if (se && se.getLastRow() > 1) {
+    dotsRead_(se, 2, 1, se.getLastRow() - 1, 12).forEach(r => {
+      const d = dotsDateKey_(r[0], c.tz), w = d ? Math.floor(c.dayN(d) / 7) : -1, a = String(r[4] || '');
+      if (w < 0 || w >= W || c.areas.indexOf(a) < 0) return;
+      const x = get(a, taskOf(r[5]) || '(no task)');
+      x.mins[w] += Number(r[3]) || 0; x.sess[w]++; x.count[w] += Number(r[11]) || 0;
+    });
+  }
+  if (c.live && c.liveArea) { const x = get(c.liveArea, taskOf(dotsUPGet_('dotsActivity')) || '(no task)'); x.mins[c.nowWeek] += c.live; x.sess[c.nowWeek]++; }
+  const sh = ss.getSheetByName('Dots');
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(sh.getLastRow() - 1, 6000);
+    dotsRead_(sh, sh.getLastRow() - n + 1, 1, n, 9).forEach(r => {
+      if (!(r[0] instanceof Date) || !String(r[8] || '')) return;          // only slips during a session
+      const d = Utilities.formatDate(r[0], c.tz, 'yyyy-MM-dd'), w = Math.floor(c.dayN(d) / 7), a = String(r[3] || '');
+      if (w < 0 || w >= W || c.areas.indexOf(a) < 0) return;
+      const x = get(a, taskOf(r[4]) || '(no task)');
+      (x.dayTags[d] = x.dayTags[d] || []).push(String(r[5] || ''));
+    });
+  }
+  const elapsed = Math.min(7, c.dayN(c.today) - c.nowWeek * 7 + 1) / 7;   // this week so far
+  c.areas.forEach(a => {
+    const drink = Array(W).fill(0), keptSum = Array(W).fill(0), keptN = Array(W).fill(0), tasks = [];
+    Object.keys(T[a] || {}).forEach(t => {
+      const x = T[a][t], plan = P[a + '|' + t] || null, K = DOTS_KINDS[plan && plan.kind] || DOTS_KINDS.flower;
+      const dr = Array(W).fill(0);
+      Object.keys(x.dayTags).forEach(d => { const w = Math.floor(c.dayN(d) / 7); if (w >= 0 && w < W) dr[w] += dotsDrink_(x.dayTags[d]); });
+      const kept = x.mins.map((m, w) => {
+        if (!plan || !plan.n || !plan.amt) return null;
+        const target = plan.n * (plan.per === 'day' ? 7 : 1) * plan.amt * (w === c.nowWeek ? elapsed : 1);
+        const done = plan.type === 'count' ? x.count[w] : m;
+        return target ? Math.min(1, done / target) : null;
+      });
+      const g = x.mins.map((m, w) => {
+        if (!m) return 0;
+        const pres = Math.max(0, m - dr[w]) / m;
+        const k = kept[w] == null ? Math.min(1, m / GARDEN.fullWeek) : kept[w];
+        return Math.max(0, Math.min(1, pres * k - (kept[w] != null && kept[w] < 1 ? (GARDEN.missed || 0) / 100 : 0)));
+      });
+      const total = g.reduce((p, q) => p + q, 0), per = GARDEN.weeksPerStage * K.per, stage = Math.min(6, Math.floor(total / per));
+      x.mins.forEach((m, w) => { drink[w] += dr[w]; if (kept[w] != null) { keptSum[w] += kept[w]; keptN[w]++; } });
+      const m = x.mins[c.nowWeek];
+      tasks.push({ name: t, plan, kind: plan ? plan.kind : 'flower', stage, stageName: K.names[stage],
+        mins: m, sessions: x.sess[c.nowWeek], count: x.count[c.nowWeek], slips: Object.keys(x.dayTags).filter(d => Math.floor(c.dayN(d) / 7) === c.nowWeek).reduce((p, d) => p + x.dayTags[d].length, 0),
+        presence: m ? Math.round(Math.max(0, m - dr[c.nowWeek]) / m * 100) : null,
+        kept: kept[c.nowWeek] == null ? null : Math.round(kept[c.nowWeek] * 100) });
+    });
+    tasks.sort((p, q) => (q.plan ? 1 : 0) - (p.plan ? 1 : 0) || q.mins - p.mins);
+    out[a] = { drink, kept: keptSum.map((v, w) => keptN[w] ? v / keptN[w] : null), tasks: tasks.filter(t => t.name !== '(no task)' || t.mins) };
+  });
+  return out;
 }
 
 /** Once: takes the retired Toward tags off the button list (dots already logged with them stay). */
@@ -1440,6 +1596,7 @@ function saveDailyGoal(mins) {
 
 /** Minutes watered in finished sessions today (a running session is added on the page), and the goal. */
 function dotsDay_(ss, opts) {
+  dotsRulesApply_();
   const tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), goal = dotsDailyGoal_();
   const since = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), tz, 'yyyy-MM-dd');
   const water = {}, tags = {};
