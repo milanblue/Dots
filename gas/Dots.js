@@ -181,6 +181,11 @@ function sessionStop(area, activity) {
     const tz = ss.getSpreadsheetTimeZone();
     const end = s.pausedAt || Date.now();
     const mins = Math.max(0, Math.round((end - s.start - s.pausedMs) / 60000));
+    if ((end - s.start - s.pausedMs) < dotsMinSession_() * 60000) {
+      // Too short to keep (picked the wrong task): no session row, no water. Weeds tapped stay.
+      p.deleteProperty('dotsSession');
+      return Object.assign(dotsSession_(), { loggedRow: 0, mins: 0, short: dotsMinSession_() });
+    }
     const dots = ss.getSheetByName('Dots');
     let count = 0;
     if (dots.getLastRow() > 1) {
@@ -779,7 +784,7 @@ function getSetup() {
     (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
   });
   const c = t.getRange('I2:J2').getValues()[0];
-  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(),
+  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(),
     sheet: { name: ss.getName(), url: ss.getUrl() },
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
 }
@@ -1127,7 +1132,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1299,6 +1304,17 @@ function dotsWeedState_(now, prev) {
 
 // ---------- today ----------
 // Today's growth = (minutes watered today − 10 min per weed today) ÷ the daily goal. One goal for the whole day.
+
+function dotsMinSession_() {
+  const v = PropertiesService.getUserProperties().getProperty('dotsMinSession');
+  return v === null || v === '' ? 1 : Math.max(0, Number(v) || 0);
+}
+
+function saveMinSession(mins) {
+  mins = Math.max(0, Math.min(30, Math.round(Number(mins) || 0)));
+  PropertiesService.getUserProperties().setProperty('dotsMinSession', String(mins));
+  return mins;
+}
 
 function dotsDailyGoal_() {
   const v = Number(PropertiesService.getUserProperties().getProperty('dotsDailyGoal'));

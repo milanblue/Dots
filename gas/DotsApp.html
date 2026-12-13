@@ -213,6 +213,7 @@ select.area{appearance:none;-webkit-appearance:none}
 html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(--top),var(--bg)) top/100% 280px no-repeat,var(--bg)!important;font-family:'DM Sans',-apple-system,"Segoe UI",sans-serif !important;color:var(--tx)}
 .menu{background:var(--bg)!important}@media (prefers-color-scheme:dark){.menu{background:#14262f!important}.sheet2{background:#132630!important}}
 .sheet2{background:#FAF5EE!important}
+@media (prefers-color-scheme:dark){.sheet2{background:#132630!important;color:var(--tx)}.sheet2 input,.sheet2 textarea{color:var(--tx)}}
 .pkb,.gcap,.mom,.nav3 span,.big2{font-family:var(--serif)}
 .pkb{font-size:17px}
 .gscene{margin:4px -6px 0}.gscene svg{display:block;width:100%}
@@ -716,6 +717,10 @@ function drawSetup(){
   h+=`<div class="sec2">Timing</div><div class="acard" style="cursor:default"><div style="font-size:13px;margin-bottom:8px">After you tap a tag, quick picks stay up for</div>
     <div class="step"><button id="csDn">−</button><span id="csV">${cs?cs+' seconds':'until next tap'}</span><button id="csUp">+</button></div>
     <div class="muted" style="margin-top:8px">Long enough to feel it and tap, short enough that you don't start thinking about it.</div></div>`;
+  const ms=U.minSession==null?1:U.minSession,msTx=m=>m?m+' min':'keep every session';
+  h+=`<div class="acard" style="cursor:default;margin-top:8px"><div style="font-size:13px;margin-bottom:8px">Shortest session to keep</div>
+    <div class="step"><button id="msDn">−</button><span id="msV">${msTx(ms)}</span><button id="msUp">+</button></div>
+    <div class="muted" style="margin-top:8px">Stop sooner than this and the session is let go, no water and no check-in. Handy when you picked the wrong task. Weeds you tapped still count.</div></div>`;
   h+='<div class="hint" id="suHint"></div>';
   if(U.sheet)h+=`<div class="muted" style="text-align:center;margin-top:14px">Saving to <a href="${esc(U.sheet.url)}" target="_blank" style="color:var(--acc)">${esc(U.sheet.name)}</a>${IN_GAS?'':' · <a href="#" id="reconn" style="color:var(--acc)">Connection</a>'}</div>`;
   $('suBody').innerHTML=h;wireSetup(list)}
@@ -746,6 +751,9 @@ function wireSetup(){document.querySelectorAll('.lookopt').forEach(b=>b.onclick=
   const dgTo=d=>{U.dailyGoal=Math.max(15,Math.min(480,(U.dailyGoal||120)+d*15));$('dgV').textContent=fmtM(U.dailyGoal);if(S.day)S.day.goal=U.dailyGoal;
     clearTimeout(dgTo.t);dgTo.t=setTimeout(()=>run('saveDailyGoal',U.dailyGoal).catch(e=>hint2(e.message)),600)};
   $('dgDn').onclick=()=>dgTo(-1);$('dgUp').onclick=()=>dgTo(1);
+  const msTo=d=>{U.minSession=Math.max(0,Math.min(30,(U.minSession==null?1:U.minSession)+d));$('msV').textContent=U.minSession?U.minSession+' min':'keep every session';
+    clearTimeout(msTo.t);msTo.t=setTimeout(()=>run('saveMinSession',U.minSession).catch(e=>hint2(e.message)),600)};
+  $('msDn').onclick=()=>msTo(-1);$('msUp').onclick=()=>msTo(1);
   document.querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{editT=b.dataset.k;newSide=b.dataset.side||'Away';armed='';drawSetup();setTimeout(()=>$('tN').focus(),0)});
   if($('tagEd')){let col=$('tagEd').dataset.c,side=$('tagEd').dataset.side;
     document.querySelectorAll('#tSide span').forEach(x=>x.onclick=()=>{side=x.dataset.s;document.querySelectorAll('#tSide span').forEach(y=>y.classList.toggle('on',y===x))});
@@ -851,7 +859,7 @@ $('startBtn').onclick=()=>{S.session=Object.assign({},S.session,{id:S.session.id
 $('pauseBtn').onclick=()=>{if(S.session.id&&!S.session.pausedAt){S.session=Object.assign({},S.session,{pausedAt:Date.now()});tick()}run('sessionPause').then(s=>{S.session=s;tick()})};
 $('stopBtn').onclick=()=>{const had=!!(S.session&&S.session.id),area=$('area').value,task=$('act').value.trim(),det=detailNow(),act=task&&det?task+' — '+det:(task||det);S.detail='';
   endT=Date.now()+1500;S.session={};setAct('');tick();
-  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins;delete s.loggedRow;delete s.mins;S.session=s;tick();if(had&&row)checkin(row,area,task,mins);run('getGarden').then(g=>{S.garden=g;drawGarden()}).catch(()=>{});run('getDay').then(d=>{S.day=d;drawToday()}).catch(()=>{})})};
+  run('sessionStop',area,act).then(s=>{const row=s.loggedRow,mins=s.mins,short=s.short;delete s.loggedRow;delete s.mins;delete s.short;S.session=s;tick();if(short)hint('Under '+short+' min, so it was let go. Nothing watered.',2600);else if(had&&row)checkin(row,area,task,mins);run('getGarden').then(g=>{S.garden=g;drawGarden()}).catch(()=>{});run('getDay').then(d=>{S.day=d;drawToday()}).catch(()=>{})})};
 function checkin(row,area,act,mins){const A={ex:'',pr:'',note:''};
   const draw=()=>{$('chkBody').innerHTML=`<div class="t2">Session done<button class="link" id="ckSkip">Skip</button></div>
     <div class="muted">${esc(area)}${act?' · '+esc(act):''} · ${mins} min</div>
