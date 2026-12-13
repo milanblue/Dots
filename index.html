@@ -242,6 +242,11 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.oitem{border-bottom:.5px solid var(--line)}.oitem .orow{border-bottom:0}.ochev{color:var(--sub);font-size:13px;width:16px;text-align:center}
+.odet{padding:2px 0 12px 32px}.odet .ol{display:flex;gap:10px;font-size:13px;line-height:1.4;margin-top:6px}.odet .ol span{width:70px;flex:none;color:var(--sub);font-size:11px;padding-top:2px}.odet .ol b{font-weight:400}
+.odet .oadd{margin-top:10px;font-size:13px;padding:7px 14px}
+.rnote{margin-top:10px;padding:9px 12px;border-left:2px solid var(--line);font-size:13.5px;line-height:1.45;color:var(--tx);opacity:.85;white-space:pre-wrap}
+.tsel{flex-wrap:wrap}.tsel button{flex:0 0 auto;min-width:42px;padding:0 10px}
 .plh{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}.plh em{font-style:normal;letter-spacing:0;text-transform:none;font-size:11px}
 .pl{margin-top:11px}.pl .t{display:flex;justify-content:space-between;font-size:14px}.pl .t em{font-style:normal;font-size:11.5px;color:var(--sub)}.pl .b{height:6px;border-radius:3px;background:var(--chip);position:relative;margin-top:5px}.pl .b i{position:absolute;left:0;top:0;height:6px;border-radius:3px}
 .rh1{font-family:var(--serif);font-size:25px;line-height:1.12;margin-top:4px}.rh2{font-size:13px;color:var(--tx);opacity:.55;margin-top:3px;line-height:1.35}
@@ -1001,6 +1006,7 @@ function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
     const H=momentHead(m),cands=weedCands(m),wsel=m.weed||(cands[0]||''),words=anchorList(m),A=m.anchors||[];
     return `<div class="rcard" data-k="${k}"><div class="rtop"><span>${esc(H.top)}</span><button class="link redit" style="color:var(--sub);font-size:14px">✎</button></div>
       <div class="rh1">${esc(H.title)}</div>${H.sub?`<div class="rh2">${esc(H.sub)}</div>`:''}
+      ${m.what?`<div class="rnote">${esc(m.what)}</div>`:''}
       <div class="rq">Taken over by</div><div class="wchs">${cands.map(x=>{const c=color(x);return `<button class="wch${x===wsel?' on':''}" data-w="${esc(x)}" style="${x===wsel?`background:${c}2e;box-shadow:0 0 0 1px ${c}`:''}">${weedIcon(c).replace('width="16" height="16"','width="12" height="12"')}${esc(x)}</button>`}).join('')}</div>
       <div class="rq">What I chose instead</div><div class="achs">${words.map(w=>`<button class="ach${A.some(a=>a.toLowerCase()===w.toLowerCase())?' on':''}" data-a="${esc(w)}">${esc(w)}</button>`).join('')}<button class="ach add">+ word</button></div>
       <div class="rq">How it felt</div><textarea class="rFelt" rows="2" placeholder="Meeting it as the new state felt…">${esc(m.felt||'')}</textarea>
@@ -1014,7 +1020,8 @@ function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
   $('rvBody').innerHTML=`<div class="muted" style="text-align:center" id="rvPos"></div><div class="rdots" id="rvDots">${Array.from({length:n},(_,k)=>`<i data-k="${k}"></i>`).join('')}</div>
     <div class="car" id="rvCar">${L.map(card).join('')}${end}</div>
     <div class="rq" style="margin-top:16px">Other moments today</div>
-    ${others.length?others.map(d=>`<div class="orow" data-r="${d.row}">${weedIcon(d.tag?color(d.tag):CSSV('--mut'))}<span class="tm">${esc(d.time)}</span><span class="tx">${esc(d.tag||'No name')}${d.note?` <em>· ${esc(d.note)}</em>`:''}</span><b>+</b></div>`).join(''):'<div class="muted">Every moment from today is already here.</div>'}`;
+    ${others.length?others.map(d=>{const [task,det]=String(d.activity||'').split(' — ');return `<div class="oitem${RV.open===d.row?' open':''}" data-r="${d.row}"><div class="orow">${weedIcon(d.tag?color(d.tag):CSSV('--mut'))}<span class="tm">${esc(d.time)}</span><span class="tx">${esc(d.tag||'No name')}${d.note?` <em>· ${esc(d.note)}</em>`:''}</span><span class="ochev">${RV.open===d.row?'⌃':'⌄'}</span></div>
+      ${RV.open===d.row?`<div class="odet">${d.area||task?`<div class="ol"><span>Where</span><b>${esc([d.area,task].filter(String).join(' · '))}</b></div>`:''}${det?`<div class="ol"><span>Practising</span><b>${esc(det)}</b></div>`:''}${d.note?`<div class="ol"><span>Note</span><b>${esc(d.note)}</b></div>`:''}${!d.note&&!det&&!d.area&&!task?'<div class="ol"><b style="color:var(--sub)">No details written for this one.</b></div>':''}<button class="btn oadd">Add to revision</button></div>`:''}</div>`}).join(''):'<div class="muted">Every moment from today is already here.</div>'}`;
   const car=$('rvCar'),pos=()=>{const k=Math.round(car.scrollLeft/(car.firstElementChild?car.firstElementChild.offsetWidth+10:1));RV.i=Math.max(0,Math.min(n-1,k));
     $('rvPos').textContent=RV.i<L.length?`Moment ${RV.i+1} of ${L.length} · swipe ‹ ›`:'';document.querySelectorAll('#rvDots i').forEach((x,q)=>x.classList.toggle('on',q===RV.i))};
   car.onscroll=()=>{clearTimeout(pos.t);pos.t=setTimeout(pos,60)};
@@ -1037,7 +1044,8 @@ function drawRev(){const L=RV.list,inRev=new Set(L.map(m=>m.key));
     const dl=el.querySelector('.rdel');if(dl)dl.onclick=()=>{if(RV.armed!==k){RV.armed=k;dl.textContent='Tap again to remove';return}RV.edit=null;RV.armed=null;run('deleteMoment',m.row).then(loadTonight).catch(e=>hint(e.message,4000))};
     const sw=el.querySelector('.rswap');if(sw)sw.onclick=()=>openSwap(m)});
   const add=()=>{const v=$('addIn').value.trim();if(v)run('addMoment',v).then(loadTonight)};$('addGo').onclick=add;$('addIn').onkeydown=e=>{if(e.key==='Enter')add()};
-  document.querySelectorAll('#rvBody .orow').forEach(r=>r.onclick=()=>{r.style.opacity=.4;run('markRevisit',+r.dataset.r).then(()=>{RV.i=L.length;loadTonight()})})}
+  document.querySelectorAll('#rvBody .oitem').forEach(it=>{const r=+it.dataset.r;it.querySelector('.orow').onclick=()=>{RV.open=RV.open===r?null:r;const y=window.scrollY;drawRev();window.scrollTo(0,y)};
+    const ad=it.querySelector('.oadd');if(ad)ad.onclick=()=>{ad.disabled=true;ad.textContent='Adding…';run('markRevisit',r).then(()=>{RV.open=null;RV.i=L.length;loadTonight()})}})}
 function openSwap(m){const inRev=new Set(RV.list.map(x=>x.key)),others=(RV.today||[]).filter(d=>!inRev.has('dot:'+d.row)).slice().reverse();
   $('dotEdBody').innerHTML=`<div class="t2">Swap this moment<button class="link" id="swX">Cancel</button></div><div class="muted" style="margin-bottom:6px">Replacing: "${esc(m.moment)}"</div>
     <div class="rq">Pick another moment from today</div>${others.map(d=>`<div class="orow" data-r="${d.row}">${weedIcon(d.tag?color(d.tag):CSSV('--mut'))}<span class="tm">${esc(d.time)}</span><span class="tx">${esc(d.tag||'No name')}${d.note?` <em>· ${esc(d.note)}</em>`:''}</span><b>⇄</b></div>`).join('')||'<div class="muted">No other moments today.</div>'}
