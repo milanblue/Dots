@@ -78,7 +78,7 @@ function dotsInitData_(ss) {
     doingNotes: dotsDoingNotes_(ss),
     chipSecs: dotsChipSecs_(),
     detail: dotsUPGet_('dotsDetail') || '',
-    kinds: dotsKinds_(), plans: dotsJSON_('dotsPlans'), mantras: dotsJSON_('dotsMantras'), goals: dotsJSON_('dotsGoals'), words: dotsAnchorWords_(ss).slice(0, 8), rules: getRules(),
+    kinds: dotsKinds_(), plans: dotsJSON_('dotsPlans'), mantras: dotsJSON_('dotsMantras'), goals: dotsJSON_('dotsGoals'), tagDesc: dotsJSON_('dotsTagDesc'), milestones: dotsJSON_('dotsMilestones'), mchecks: dotsJSON_('dotsMChecks'), words: dotsAnchorWords_(ss).slice(0, 8), rules: getRules(),
     garden: getGarden(),
     day: dotsDay_(ss),
     boost: dotsBoost_(ss),
@@ -107,12 +107,15 @@ function logDot(area, activity, tag, ts, note) {
     let gap = since ? Math.round((now - since) / 60000 - (prev ? 0 : sess.pausedMs / 60000)) : '';
     if (gap !== '' && gap < 0) gap = 0;
     const day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');   // the sheet reads this as a date in its own time zone
-    sh.appendRow([now, day, Utilities.formatDate(now, tz, 'h:mm a'), area || '', activity || '', tag || '', String(note || '').trim(), gap, sess.id || '', false]);
+    // How far into the current session (pauses taken out).
+    const into = sess.id && sess.start ? Math.max(0, Math.round((now.getTime() - sess.start - (sess.pausedMs || 0) - (sess.pausedAt ? now.getTime() - sess.pausedAt : 0)) / 60000)) : '';
+    sh.appendRow([now, day, Utilities.formatDate(now, tz, 'h:mm a'), area || '', activity || '', tag || '', String(note || '').trim(), gap, sess.id || '', false, into]);
+    if (sh.getRange('K1').getValue() === '') sh.getRange('K1').setValue('Into session (min)').setFontWeight('bold').setBackground('#f3f3f3');
     const row = sh.getLastRow();
     sh.getRange(row, 1).setNumberFormat('yyyy-mm-dd h:mm:ss');
     sh.getRange(row, 2).setNumberFormat('ddd mmm d');
     sh.getRange(row, 10).insertCheckboxes();
-    const dot = { row, ts: now.getTime(), time: Utilities.formatDate(now, tz, 'h:mm a'), area, activity, tag, note: String(note || '').trim(), gap, session: sess.id || '' };
+    const dot = { row, ts: now.getTime(), time: Utilities.formatDate(now, tz, 'h:mm a'), area, activity, tag, note: String(note || '').trim(), gap, session: sess.id || '', into };
     const suggestion = dotsSuggest_(ss, today.concat([dot]), dot);
     dotsBoard_(ss);
     return { dot, suggestion };
@@ -134,11 +137,11 @@ function addNote(row, text) {
 function markRevisit(row) {
   const ss = SpreadsheetApp.getActive();
   const sh = dotsEnsure_(ss);
-  const v = dotsRead_(sh, row, 1, 1, DOTS.head.length)[0];
+  const v = dotsRead_(sh, row, 1, 1, 11)[0];
   sh.getRange(row, 10).setValue(true);
   const tz = ss.getSpreadsheetTimeZone();
   const t = Utilities.formatDate(new Date(v[0]), tz, 'h:mm a');
-  const moment = [t, v[3], v[4], v[5]].filter(String).join(' · ');
+  const moment = [t, v[3], v[4], v[10] !== '' && v[10] != null ? v[10] + ' min in' : '', v[5]].filter(String).join(' · ');
   dotsAddRevision_(ss, 'dot:' + row, moment, 'Starred', v[6]);
   return true;
 }
@@ -548,12 +551,12 @@ function dotsToday_(ss) {
   const key = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   const n = Math.min(sh.getLastRow() - 1, 400);           // today's dots are always near the bottom
   const first = sh.getLastRow() - n + 1;
-  return dotsRead_(sh, first, 1, n, DOTS.head.length)
+  return dotsRead_(sh, first, 1, n, 11)
     .map((r, i) => ({ r, row: first + i }))
     .filter(x => x.r[0] instanceof Date && Utilities.formatDate(x.r[0], tz, 'yyyy-MM-dd') === key)
     .map(({ r, row }) => ({
       row, ts: r[0].getTime(), time: Utilities.formatDate(r[0], tz, 'h:mm a'), area: r[3], activity: r[4],
-      tag: r[5], note: r[6], gap: r[7], session: String(r[8] || ''), revisit: r[9] === true,
+      tag: r[5], note: r[6], gap: r[7], session: String(r[8] || ''), revisit: r[9] === true, into: r[10] === '' ? null : r[10],
     }));
 }
 
@@ -812,7 +815,7 @@ function getSetup() {
     (picks[p.area][p.tag] = picks[p.area][p.tag] || []).push(p.pick);
   });
   const c = dotsRead_(t, 'I2:J2')[0];
-  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(), kinds: dotsKinds_(), plans: dotsJSON_('dotsPlans'), mantras: dotsJSON_('dotsMantras'), goals: dotsJSON_('dotsGoals'), rules: getRules(), doing: dotsDoing_(ss),
+  return { tags: dotsConfig_(ss).tags, areas, picks, cycle: { start: dotsDateKey_(c[0], tz), end: dotsDateKey_(c[1], tz) }, chipSecs: dotsChipSecs_(), dailyGoal: dotsDailyGoal_(), minSession: dotsMinSession_(), kinds: dotsKinds_(), plans: dotsJSON_('dotsPlans'), mantras: dotsJSON_('dotsMantras'), goals: dotsJSON_('dotsGoals'), tagDesc: dotsJSON_('dotsTagDesc'), milestones: dotsJSON_('dotsMilestones'), mchecks: dotsJSON_('dotsMChecks'), rules: getRules(), doing: dotsDoing_(ss),
     sheet: { name: ss.getName(), url: ss.getUrl() },
     today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
 }
@@ -894,7 +897,7 @@ function deletePick(area, tag, pick) {
  * Adds a tag (oldKey empty) or changes one: name, letters and colour.
  * Renaming also renames it in your quick picks and in the dot log.
  */
-function saveTag(oldKey, key, short, color, side) {
+function saveTag(oldKey, key, short, color, side, desc) {
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Dot settings');
   key = String(key || '').trim();
   if (!key) throw new Error('Give the tag a name.');
@@ -903,7 +906,8 @@ function saveTag(oldKey, key, short, color, side) {
   let i = oldKey ? vals.indexOf(oldKey) : -1;
   if (i < 0) i = vals.indexOf('');
   if (i < 0) throw new Error('You have 12 tags already. Remove one first.');
-  s.getRange(5 + i, 2, 1, 2).setValues([[key, String(short || '').trim() || key.slice(0, 2)]]);
+  s.getRange(5 + i, 2, 1, 2).setValues([[key, String(short || '').trim().slice(0, 8) || key.slice(0, 2)]]);
+  if (desc != null) { const T = dotsJSON_('dotsTagDesc'); if (oldKey && oldKey !== key) delete T[oldKey]; T[key] = String(desc || '').trim().slice(0, 1500); dotsPutJSON_('dotsTagDesc', T); }
   s.getRange(5 + i, 4).setValue('').setBackground(color || '#878787');
   if (side || !oldKey) s.getRange(5 + i, 5).setValue(side === 'Toward' ? 'Toward' : 'Away');
   if (oldKey && oldKey !== key) {
@@ -1172,7 +1176,7 @@ function rememberPick(area, task) {
 const DOTS_API = ['dotsInit', 'logDot', 'addNote', 'markRevisit', 'undoLastDot', 'sessionStart', 'sessionPause', 'sessionStop',
   'getTonight', 'saveRevision', 'addMoment', 'makeDigestDoc', 'getStats', 'getSetup', 'saveCycle', 'saveArea', 'deleteArea',
   'addPick', 'deletePick', 'saveTag', 'deleteTag', 'addDoing', 'removeDoing', 'editDot', 'deleteDot', 'saveChipSecs',
-  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind', 'saveMeet', 'getPulls', 'savePlan', 'saveMantra', 'saveGoalCheck', 'saveRules', 'resetRules', 'getRules'];
+  'setDoingNote', 'saveCheckin', 'moveTag', 'setDetail', 'rememberPick', 'dotsPing', 'getRevisionHistory', 'getBalance', 'getGarden', 'getDay', 'saveDailyGoal', 'getRevisionEffect', 'editMoment', 'deleteMoment', 'swapMoment', 'getDetails', 'saveMinSession', 'saveAreaKind', 'saveMeet', 'getPulls', 'savePlan', 'saveMantra', 'saveGoalCheck', 'saveRules', 'resetRules', 'getRules', 'saveMilestones', 'saveMilestoneCheck'];
 
 function setupApiKey() {
   const p = PropertiesService.getScriptProperties();
@@ -1319,6 +1323,24 @@ function saveMantra(area, text) {
   return dotsPutJSON_('dotsMantras', M);
 }
 
+/** Milestones: how many check-ins between now and the goal date, spaced evenly. */
+function saveMilestones(area, n) {
+  const M = dotsJSON_('dotsMilestones'), tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  n = Math.max(0, Math.min(52, Math.round(Number(n) || 0)));
+  const was = M[String(area)] || {};
+  M[String(area)] = { n, from: was.from && was.n ? was.from : Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd') };
+  if (!n) delete M[String(area)];
+  return dotsPutJSON_('dotsMilestones', M);
+}
+
+/** A milestone check-in: on track? continue or pivot? and a note. */
+function saveMilestoneCheck(area, i, track, path, note) {
+  const C = dotsJSON_('dotsMChecks'), a = String(area);
+  C[a] = C[a] || {};
+  C[a][String(i)] = { track: String(track || ''), path: String(path || ''), note: String(note || '').trim(), at: new Date().toISOString() };
+  return dotsPutJSON_('dotsMChecks', C);
+}
+
 /** How a goal went, and whether it was done as the state. */
 function saveGoalCheck(area, outcome, state, note) {
   const G = dotsJSON_('dotsGoals');
@@ -1345,6 +1367,7 @@ function getGarden() {
     dotsRead_(sess, 2, 1, sess.getLastRow() - 1, 5).forEach(r => {
       const d = dotsDateKey_(r[0], tz), w = d ? Math.floor(dayN(d) / 7) : -1, a = A[String(r[4] || '')];
       if (a && w >= 0 && w <= nowWeek) a.water[w] += Number(r[3]) || 0;
+      if (a && d === today) a.todayWater = (a.todayWater || 0) + (Number(r[3]) || 0);
     });
   }
   const sh = ss.getSheetByName('Dots');
@@ -1369,8 +1392,10 @@ function getGarden() {
   // A session still running waters too.
   const s = dotsSession_(), live = s.id ? Math.max(0, Math.round(((s.pausedAt || Date.now()) - s.start - s.pausedMs) / 60000)) : 0;
   const liveArea = dotsUPGet_('dotsArea') || '';
-  if (live && A[liveArea]) A[liveArea].water[nowWeek] += live;
+  if (live && A[liveArea]) { A[liveArea].water[nowWeek] += live; A[liveArea].todayWater = (A[liveArea].todayWater || 0) + live; }
   const plot = dotsPlot_(ss, { tz, start, dayN, nowWeek, today, areas, live, liveArea });
+  const at = dotsAreasSheet_(ss), info = {};
+  if (at.getLastRow() > 1) dotsRead_(at, 2, 1, at.getLastRow() - 1, 3).forEach(r => { if (String(r[0]).trim()) info[String(r[0]).trim()] = { goal: String(r[1] || ''), date: dotsDateKey_(r[2], tz) }; });
   const kinds = dotsKinds_(), trees = dotsTrees_();
   let treesDirty = false;
   const out = areas.map(a => {
@@ -1395,7 +1420,7 @@ function getGarden() {
     const stage = Math.min(6, Math.floor(total / per));
     return { name: a, kind, water: x.water, weeds: x.weeds, drink, growth: g, total: Math.round(total * 100) / 100, stage,
       stageName: K.names[stage], toNext: stage >= 6 ? 1 : Math.round(((total % per) / per) * 100) / 100,
-      todayWeeds: x.todayWeeds, weekTags: x.weekTags, tasks: pa.tasks,
+      todayWeeds: x.todayWeeds, weekTags: x.weekTags, tasks: pa.tasks, todayWater: x.todayWater || 0, goal: (info[a] || {}).goal || '', goalDate: (info[a] || {}).date || '',
       presence: x.water[nowWeek] ? Math.round(Math.max(0, x.water[nowWeek] - drink[nowWeek]) / x.water[nowWeek] * 100) : null,
       kept: pa.kept[nowWeek] == null ? null : Math.round(pa.kept[nowWeek] * 100),
       weedTags: Object.keys(Object.assign({}, x.last7, x.prev7)).map(t => {

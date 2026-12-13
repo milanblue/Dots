@@ -242,6 +242,33 @@ html{background:var(--bg)!important}body{background:linear-gradient(180deg,var(-
 .wbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
 .wbars i{width:60%;border-radius:6px;background:var(--line)}.wbars i.now{background:var(--acc)}.wbars span{font-size:9px;color:var(--sub)}
 #tSide{display:none!important}
+.gchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}.gchips::-webkit-scrollbar{display:none}
+.gchips button{flex:none;display:flex;align-items:flex-end;gap:6px;padding:6px 14px 6px 8px;border-radius:20px;border:.5px solid var(--line);background:transparent;color:var(--sub);font:inherit;font-size:13.5px;cursor:pointer}
+.gchips button.on{background:var(--card);color:var(--tx);box-shadow:0 0 0 1px var(--acc)}.gchips span{padding-bottom:3px;white-space:nowrap}
+.ghero{border-radius:22px;background:var(--card);border:.5px solid var(--line);padding:14px 14px 12px}.gtop{display:flex;align-items:flex-start;gap:10px}.gtop>div{flex:1}
+.gl1{font-family:var(--serif);font-size:20px;line-height:1.25}.gl2{font-size:12.5px;color:var(--sub);margin-top:3px}.gmood{flex:none;margin-top:-4px}
+.gtiles{display:flex;gap:6px;margin-top:8px}.gt{flex:1;border-radius:12px;background:var(--chip);padding:8px 6px;text-align:center}.gt b{display:block;font-family:var(--serif);font-weight:400;font-size:18px;line-height:1.2}.gt span{display:block;font-size:10px;color:var(--sub);margin-top:2px}
+.ghero .gdue{display:block;width:100%;text-align:left;border:0;font:inherit;color:var(--tx);cursor:pointer}
+.gtk{border-bottom:.5px solid var(--line);cursor:pointer}.gtk .r{display:flex;align-items:center;gap:10px;padding:9px 0}.gtk b{display:block;font-weight:500;font-size:14px}.gtk em{display:block;font-style:normal;font-size:11.5px;color:var(--sub)}.gtk .pv{font-family:var(--serif);font-size:17px}
+.gtk .d{padding:0 0 12px 38px;font-size:12.5px;line-height:1.45}.gtk .d div{display:flex;gap:8px;margin-top:4px}.gtk .d span{width:60px;flex:none;color:var(--sub);font-size:11px;padding-top:1px}
+.vin-r{animation:vinr .3s cubic-bezier(.2,.8,.2,1)}.vin-l{animation:vinl .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes vinr{from{opacity:.2;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes vinl{from{opacity:.2;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.vin-r,.vin-l,#slipOv.on .sheet2,#slipOv.closing .sheet2{animation:none}}
+#slipOv.on{animation:ovin .25s ease}#slipOv.on .sheet2{animation:slideup .34s cubic-bezier(.2,.8,.2,1)}#slipOv.closing{animation:ovout .26s ease forwards}#slipOv.closing .sheet2{animation:slidedown .26s ease-in forwards}
+@keyframes ovin{from{background:rgba(0,0,0,0)}}@keyframes ovout{to{background:rgba(0,0,0,0)}}@keyframes slideup{from{transform:translateY(100%)}to{transform:none}}@keyframes slidedown{to{transform:translateY(105%)}}
+.slc .cir b.lt{font-size:14px;font-weight:500;color:var(--sub)}
+#slipOv{z-index:90}#slipOv .sheet2{background:#FAF5EE!important;opacity:1;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+@media (prefers-color-scheme:dark){#slipOv .sheet2{background:#132630!important}}
+.sltags{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin-top:14px}.sltags .slc{border:0;background:none;color:var(--tx);font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:0}
+.slc .cir{width:56px;height:56px;border-radius:28px;background:var(--chip);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .15s}.slc:active .cir{transform:scale(.93)}
+.slc .cir i{display:block;line-height:0;margin-bottom:-1px;opacity:.9}.slc .cir b{font-size:21px;line-height:1;font-weight:400}.slc small{font-size:10.5px;color:var(--sub);text-align:center;line-height:1.2;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slc.on small{color:var(--tx)}
+.sldesc{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--sub);padding:8px 10px;border-left:2px solid var(--line)}
+.vrec{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--chip);font-size:12.5px}.vrec.err{color:var(--sub)}.vrec.ok{color:var(--leaf);justify-content:center}
+.vrec .bars{display:flex;align-items:center;gap:2px;height:18px}.vrec .bars i{display:block;width:3px;border-radius:2px;background:var(--acc);animation:vb 0.9s ease-in-out infinite}
+.vrec .bars i:nth-child(2n){animation-delay:.15s}.vrec .bars i:nth-child(3n){animation-delay:.3s}.vrec .bars i:nth-child(4n){animation-delay:.45s}
+@keyframes vb{0%,100%{height:4px}50%{height:18px}}.vrec .vt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;color:var(--tx)}.vstop{padding:4px 12px;font-size:12.5px}
+.undone{text-align:center;padding:30px 0;font-size:16px;color:var(--sub);animation:fadeup .6s ease}@keyframes fadeup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msl2{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.msc{padding:5px 10px;border-radius:12px;border:.5px solid var(--line);background:transparent;color:var(--sub);font:inherit;font-size:12px;cursor:pointer}.msc.due{color:var(--accTx);border-color:var(--acc)}.msc.done{color:var(--tx);background:color-mix(in srgb,var(--leaf) 18%,transparent);border-color:var(--leaf)}
 .ptk{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:.5px solid var(--line)}.ptk b{display:block;font-weight:500;font-size:13.5px}.ptk em{display:block;font-style:normal;font-size:11px;color:var(--sub);margin-top:1px}.ptk .pv{font-family:var(--serif);font-size:16px}
 .gdue{font-size:12.5px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--acc) 14%,transparent);margin-bottom:10px}.gdue .link{color:var(--accTx);font-size:12.5px}
 .yn4r{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}.yn4r button{font-size:12px;padding-left:0;padding-right:0}
@@ -584,27 +611,55 @@ function drawSlipCt(){const s=S.session||{},n=s.id?S.today.filter(d=>d.session==
   $('slipIc').innerHTML=weedIcon(CSSV('--mut')).replace('width="16" height="16"','width="22" height="22"')}
 
 // ---------- slip ----------
-let slipD=null;
-function openSlip(){tap('',true);slipD=last;const A={tag:'',note:''};
-  const draw=()=>{const c=A.tag?color(A.tag):'',picks=A.tag?(((S.chips||{})[$('area').value]||{})[A.tag]||[]):[];
+// One tap saves it. The sheet stays up for a short countdown; if nothing is added it stays an unnamed slip.
+let slipD=null,slipT=null;
+function slipInto(){const s=S.session||{};if(!s.id||!s.start)return null;return Math.max(0,Math.round((Date.now()-s.start-(s.pausedMs||0)-(s.pausedAt?Date.now()-s.pausedAt:0))/60000))}
+function openSlip(){tap('',true);slipD=last;const into=slipInto();slipD.into=into;const A={tag:'',note:'',left:Math.max(5,(S.chipSecs||8)+4),held:false};
+  const tagBtn=t=>{const on=A.tag===t.key;return `<button data-t="${esc(t.key)}" class="slc${on?' on':''}"><span class="cir" style="${on?`background:${t.color}30;box-shadow:0 0 0 1.5px ${t.color}`:''}"><i>${weedIcon(t.color).replace('width="16" height="16"','width="14" height="14"')}</i><b class="${/\p{Extended_Pictographic}/u.test(t.short||'')?'':'lt'}">${esc(t.short||'·')}</b></span><small>${esc(t.key)}</small></button>`};
+  const draw=()=>{const c=A.tag?color(A.tag):'',picks=A.tag?(((S.chips||{})[$('area').value]||{})[A.tag]||[]):[],act=$('act').value;
     $('slipBody').innerHTML=`<div class="t2">Slipped · ${esc(slipD.time)}<button class="link" id="slDone" style="color:var(--accTx);font-weight:600">Done</button></div>
-      <div class="muted">Saved. Add what pulled you, if you like.</div>
-      <div class="sltags">${S.tags.map(t=>`<button data-t="${esc(t.key)}" class="${A.tag===t.key?'on':''}" style="${A.tag===t.key?`background:${t.color}33;box-shadow:0 0 0 1px ${t.color};color:var(--tx)`:''}">${weedIcon(t.color).replace('width="16" height="16"','width="12" height="12"')}${esc(t.key)}</button>`).join('')}</div>
+      <div class="muted">${into!=null?`${into} min into ${esc(act||$('area').value)} · `:''}saved${A.held?'':` · <span id="slCd">${A.left}s</span>`}</div>
+      <div class="sltags">${S.tags.map(tagBtn).join('')}</div>
+      ${A.tag&&(S.tagDesc||{})[A.tag]?`<div class="sldesc">${esc(S.tagDesc[A.tag])}</div>`:''}
       ${picks.length?`<div class="slpk">${picks.map(x=>`<button style="color:${c};border:.5px solid ${c}88;background:${c}1c">${esc(x)}</button>`).join('')}</div>`:''}
-      <div class="slnote"><input id="slNote" value="${esc(A.note)}" placeholder="What was going on…"><button class="btn" id="slMic">🎙</button></div>
+      <div class="slnote"><input id="slNote" value="${esc(A.note)}" placeholder="What was going on…"><button class="btn" id="slMic">🎙</button></div><div id="slRec"></div>
       <div class="mini"><button class="link" id="slStar">☆ Revisit tonight</button><button class="link" id="slUndo">Undo</button></div>`;
-    $('slipBody').querySelectorAll('.sltags button').forEach(b=>b.onclick=()=>{A.note=$('slNote').value;A.tag=A.tag===b.dataset.t?'':b.dataset.t;draw()});
-    $('slipBody').querySelectorAll('.slpk button').forEach(b=>b.onclick=()=>{$('slNote').value=b.textContent});
-    $('slMic').onclick=()=>listen('slNote');
+    $('slipBody').querySelectorAll('.slc').forEach(b=>b.onclick=()=>{hold();A.note=$('slNote').value;A.tag=A.tag===b.dataset.t?'':b.dataset.t;draw()});
+    $('slipBody').querySelectorAll('.slpk button').forEach(b=>b.onclick=()=>{hold();$('slNote').value=b.textContent});
+    $('slNote').oninput=hold;$('slNote').onfocus=hold;
+    $('slMic').onclick=()=>{hold();voice('slNote','slRec')};
     $('slDone').onclick=finish;
-    $('slStar').onclick=async()=>{const d=await saved(slipD);if(d&&d.row){run('markRevisit',d.row).then(()=>hint('Added to tonight',1500))}$('slStar').textContent='★ Revisit tonight'};
-    $('slUndo').onclick=async()=>{$('slipOv').classList.remove('on');const d=await saved(slipD);if(!d)return;run('undoLastDot').then(()=>{S.today.splice(S.today.indexOf(d),1);last=null;drawStrip();hint('Removed',1500)})}};
-  const finish=async()=>{const note=$('slNote').value.trim(),tag=A.tag;$('slipOv').classList.remove('on');if(!tag&&!note)return;
+    $('slStar').onclick=async()=>{hold();$('slStar').textContent='★ Revisit tonight';const d=await saved(slipD);if(d&&d.row)run('markRevisit',d.row).then(()=>hint('Added to tonight',1500))};
+    $('slUndo').onclick=async()=>{stop();$('slipBody').innerHTML='<div class="undone">↺ Undone</div>';setTimeout(closeSheet,650);
+      const d=await saved(slipD);if(!d)return;run('undoLastDot').then(()=>{const k=S.today.indexOf(d);if(k>=0)S.today.splice(k,1);last=null;drawStrip()})}};
+  const stop=()=>{clearInterval(slipT);slipT=null;voiceStop()};
+  const hold=()=>{if(A.held)return;A.held=true;clearInterval(slipT);const cd=$('slCd');if(cd)cd.parentNode.innerHTML=cd.parentNode.innerHTML.replace(/ · <span id="slCd">.*<\/span>/,'')};
+  const closeSheet=()=>{$('slipOv').classList.add('closing');setTimeout(()=>{$('slipOv').classList.remove('on','closing')},260)};
+  const finish=async()=>{stop();const note=($('slNote')?$('slNote').value:A.note).trim(),tag=A.tag;closeSheet();if(!tag&&!note)return hint('Slip saved',1200);
     const d=await saved(slipD);if(!d)return;d.tag=tag;d.note=note;drawStrip();
     if(d.queued){const q=Qget(),x=q.find(y=>y.id===d.queued);if(x){x.tag=tag;x.note=note;Qset(q)}return}
     if(tag)bumpWeed($('area').value,tag);
     run('editDot',d.row,tag,note).then(()=>hint(tag?'Slip · '+tag:'Noted',1400)).catch(e=>hint('Not saved: '+e.message,4000))};
-  draw();$('slipOv').classList.add('on');$('slipOv').onclick=e=>{if(e.target===$('slipOv'))finish()}}
+  draw();$('slipOv').classList.remove('closing');$('slipOv').classList.add('on');$('slipOv').onclick=e=>{if(e.target===$('slipOv'))finish()};
+  clearInterval(slipT);slipT=setInterval(()=>{if(A.held)return;A.left--;const cd=$('slCd');if(cd)cd.textContent=A.left+'s';if(A.left<=0)finish()},1000)}
+
+// ---------- voice ----------
+// Speech to text with a visible recorder: moving bars, the words as they come, and Stop.
+let REC=null;
+function voiceStop(){if(REC){REC.want=false;try{REC.r.stop()}catch(e){}}}
+async function voice(target,box){const R=window.SpeechRecognition||window.webkitSpeechRecognition,B=$(box),base=$(target).value?$(target).value.trim()+' ':'';
+  const say=(h)=>{if(B)B.innerHTML=h};
+  if(!R){say('<div class="vrec err">Voice typing isn\'t available in this browser. Use the mic on your keyboard.</div>');return}
+  if(REC&&REC.want){voiceStop();return}
+  try{if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop())}}catch(e){say('<div class="vrec err">Microphone is blocked. Allow it for this app in your phone\'s settings, then try again.</div>');return}
+  const r=new R();REC={r,want:true,text:''};r.lang=navigator.language||'en-US';r.interimResults=true;r.continuous=true;
+  say(`<div class="vrec"><span class="bars">${'<i></i>'.repeat(9)}</span><span class="vt" id="vT">Listening…</span><button class="btn vstop" id="vStop">Stop</button></div>`);
+  $('vStop').onclick=()=>voiceStop();
+  let fin='';r.onresult=e=>{let inter='';for(let k=e.resultIndex;k<e.results.length;k++){const x=e.results[k];if(x.isFinal)fin+=x[0].transcript+' ';else inter+=x[0].transcript}
+    $(target).value=(base+fin+inter).trim();const vt=$('vT');if(vt){vt.textContent=(fin+inter).trim()||'Listening…';vt.scrollLeft=vt.scrollWidth}};
+  r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;REC.want=false;say(`<div class="vrec err">${e.error==='not-allowed'?'Microphone is blocked for this app.':e.error==='network'?'Voice typing needs a connection.':'Voice stopped ('+esc(e.error)+').'} You can type instead.</div>`)};
+  r.onend=()=>{if(REC&&REC.want&&REC.r===r){try{r.start()}catch(e){}return}if(B&&B.querySelector('.vrec:not(.err)'))say(`<div class="vrec ok">✓ Recorded</div>`);setTimeout(()=>{if(B&&B.querySelector('.vrec.ok'))say('')},1800)};
+  try{r.start()}catch(e){say('<div class="vrec err">Couldn\'t start voice typing. Type instead.</div>')}}
 $('slipBtn').onclick=openSlip;
 
 // ---------- weeds that grow and die back ----------
@@ -737,24 +792,44 @@ function plotCard(G){const a=$('area').value,g=(G.areas||[]).find(x=>x.name===a)
     ${bar('Presence',g.presence,water?`of ${fmtM(water)} watered, ${fmtM(dr)} went to slips`:'Start the timer to water.',CSSV('--leaf'),g.presence==null?'—':g.presence+'% clean')}
     ${bar('Practice kept',g.kept,planned.length?keptSub:'Add a plan to a task in Setup to measure this.',CSSV('--acc'),g.kept==null?'no plans yet':g.kept+'%')}
     ${rows?`<div style="margin-top:12px">${rows}</div>`:''}${gc&&gc.outcome?`<div class="gcline">Goal check: <b>${esc(gc.outcome)}</b>${gc.state?' · as the state: '+esc(gc.state):''}</div>`:''}</div>`}
-function loadGrow(){$('growBody').innerHTML='<div id="today" class="today" style="margin-top:4px"></div><div class="muted" style="text-align:center;margin-top:12px">Loading…</div>';drawToday();
-  run('getGarden').then(G=>{S.garden=G;drawGarden();
-    const W=300,H=150,n=G.areas.length||1;
-    const bed=G.areas.map((a,i)=>{const x=20+(W-40)*(n===1?.5:i/(n-1));return kindSVG(a.kind,a.stage,x,H-22,1.25,BLOOMS[i%BLOOMS.length])+a.todayWeeds.slice(0,3).map((t,k)=>weedSVG(x+(k%2?14:-14)+k,H-21,t?color(t):CSSV('--mut'),.8)).join('')+`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="${CSSV('--sub')}">${esc(a.name.split(' ')[0])}</text>`}).join('');
-    const ground=`<path d="M0 ${H-24} Q${W*.3} ${H-32} ${W*.55} ${H-25} T${W} ${H-26} V${H-14} H0Z" fill="${CSSV('--soil')}" opacity=".5"/>`;
-    const rows=G.areas.map((a,i)=>`<div class="grow-row" data-i="${i}" style="cursor:pointer"><svg width="30" height="40" viewBox="0 0 30 40" style="overflow:visible">${kindSVG(a.kind,a.stage,15,38,.55,BLOOMS[i%BLOOMS.length])}</svg><div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}<em style="font-style:normal;font-size:10.5px;color:var(--sub)"> · ${KIND_NAME[a.kind]||'flower'}</em></div><div class="bar"><i style="width:${Math.min(100,a.total/(12*({sunflower:2,tree:3}[a.kind]||1))*100).toFixed(0)}%"></i></div></div><span class="st">${esc(a.stageName)}</span></div>`).join('');
-    const wk=[];G.areas.forEach(a=>a.weeds.forEach((v,i)=>{wk[i]=(wk[i]||0)+v}));const mx=Math.max(1,...wk),last=wk[wk.length-1]||0,prev=wk.length>1?wk[wk.length-2]:null;
-    const bars=wk.map((v,i)=>`<div><i class="${i===wk.length-1?'now':''}" style="height:${Math.max(3,v/mx*70)}px"></i><span>W${i+1}</span></div>`).join('');
-    const water=G.areas.reduce((p,a)=>p+(a.water[a.water.length-1]||0),0);
-    $('growBody').innerHTML=`<div id="today" class="today" style="margin-top:4px"></div>${plotCard(G)}<div class="gh" style="margin-top:18px">Your garden · week ${G.week}</div><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;margin-bottom:8px">${ground}${bed}</svg>${rows}
-      <div class="cards" style="margin-top:12px"><div class="card"><div class="k">Watered this week</div><div class="v" style="font-family:var(--serif)">${Math.floor(water/60)} h ${String(water%60).padStart(2,'0')}</div></div>
-      <div class="card"><div class="k">Weeds this week</div><div class="v" style="font-family:var(--serif)">${last}${prev!=null?` <span style="font-size:12px;color:var(--accTx)">${last<prev?'↓ '+(prev-last):last>prev?'↑ '+(last-prev):'='}</span>`:''}</div></div></div>
-      <div class="sec">Weeds by week</div><div class="wbars">${bars}</div>
-      <div id="lapse"></div>
-      <div class="muted" style="margin-top:12px">Tap an area to see its cycle so far. Focused time waters a plant. Each weed takes ${G.rule.weedCost} minutes of water. Three clean hours make a full week of growth. A flower grows a stage every two full weeks, a sunflower every four, and an apple tree every six, and a tree keeps its growth into the next cycle. Each pattern is one weed: it grows when it shows up more than the week before, wilts when it shows up less, dries out when it's down to once or twice, and is gone after 7 days without it.</div>`;
-    drawToday();if($('pcCheck'))$('pcCheck').onclick=()=>openGoalCheck($('pcCheck').dataset.a);
-    document.querySelectorAll('#growBody .grow-row').forEach(r=>r.onclick=()=>showLapse(G,+r.dataset.i))})
-  .catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+let growA=null,growOpen=null;
+function loadGrow(){if(S.garden)drawGrow(S.garden);else $('growBody').innerHTML='<div class="muted" style="text-align:center;margin-top:12px">Loading…</div>';
+  run('getGarden').then(G=>{S.garden=G;drawGarden();drawGrow(G)}).catch(e=>$('growBody').innerHTML='<div class="muted">'+esc(e.message)+'</div>')}
+// Grow → Garden: pick a garden at the top, see it at a glance. Details only when you tap.
+function drawGrow(G){const areas=G.areas||[];if(!areas.length){$('growBody').innerHTML='<div class="muted">Add an area in Setup to plant your first garden.</div>';return}
+  if(!growA||!areas.some(a=>a.name===growA))growA=areas.some(a=>a.name===$('area').value)?$('area').value:areas[0].name;
+  const gi=areas.findIndex(a=>a.name===growA),g=areas[gi],T=(g.tasks||[]).filter(t=>t.name!=='(no task)'),R=Object.assign({fullBloom:85,lush:95},G.rule||{},S.rules||{});
+  const chips=`<div class="gchips">${areas.map((a,i)=>`<button data-a="${esc(a.name)}" class="${a.name===growA?'on':''}"><svg width="28" height="30" viewBox="0 0 28 30" style="overflow:visible">${kindSVG(a.kind,Math.max(1,a.stage),14,29,.42)}</svg><span>${esc(a.name)}</span></button>`).join('')}</div>`;
+  // today's mood for this garden: only timer time, only slips during sessions
+  const tw=g.todayWater||0,tags=S.today.filter(d=>d.area===growA&&d.session).map(d=>d.tag),dr=drinkOf(tags).total,pct=tw?Math.round(Math.max(0,tw-dr)/tw*100):0;
+  const m=!tw?0:pct>=R.fullBloom?3:pct>=50?2:pct>=20?1:0;
+  const W=280,H=170,ax=T.length?W*.3:W/2;
+  let o=`<path d="M0 ${H-24} Q${W*.3} ${H-34} ${W*.55} ${H-25} T${W} ${H-26} V${H} H0Z" fill="${CSSV('--soil')}" opacity=".45"/>`+kindSVG(g.kind,g.stage,ax,H-22,1.5);
+  T.slice(0,3).forEach((t,i)=>{const x=W*[.6,.76,.91][i];o+=kindSVG(t.kind||'flower',Math.max(1,t.stage),x,H-22,.9)+`<text x="${x}" y="${H-7}" font-size="9" text-anchor="middle" fill="${CSSV('--sub')}">${esc(t.name.length>10?t.name.slice(0,9)+'…':t.name)}</text>`});
+  const planned=T.filter(t=>t.plan),pres=g.presence,kept=g.kept;
+  const line1=!tw?`${esc(growA)} hasn't been watered today.`:`${esc(growA)} is ${pct>=R.lush?'in lush bloom':MOODS[m]} today.`;
+  const line2=pres==null?'Start the timer to water it.':pres>=R.fullBloom?'Very present this week.':pres>=60?'Mostly present this week.':'Slips are taking a lot of the water this week.';
+  // what's due: a milestone or the final check
+  const ar=(U&&U.areas||[]).find(x=>x.name===growA)||{date:g.goalDate,goal:g.goal},today=new Date().toISOString().slice(0,10),MC=(S.mchecks||{})[growA]||{};
+  const msD=msDates(growA,ar.date||g.goalDate||''),due=msD.findIndex((d,i)=>d<=today&&!MC[i]),gc=(S.goals||{})[growA];
+  const prompt=due>=0?`<button class="gdue" id="gDue" data-i="${due}" data-d="${msD[due]}">Milestone ${due+1} is here · <b>How is it going?</b></button>`:(ar.date&&ar.date<=today&&!(gc&&gc.outcome))?`<button class="gdue" id="gFinal">The goal date has passed · <b>How did it go?</b></button>`:'';
+  const tile=(v,l)=>`<div class="gt"><b>${v}</b><span>${l}</span></div>`;
+  const rows=T.map(t=>{const op=growOpen===t.name,P=t.plan,tgt=P?P.n*(P.per==='day'?7:1)*P.amt:0;
+    return `<div class="gtk${op?' open':''}" data-t="${esc(t.name)}"><div class="r"><span>${moodSVG(t.kind||'flower',t.presence==null?0:t.presence>=R.fullBloom?3:t.presence>=50?2:1,28)}</span><div style="flex:1;min-width:0"><b>${esc(t.name)}</b><em>${t.mins?fmtM(t.mins)+' this week':'not watered this week'}</em></div><span class="pv">${t.presence==null?'—':t.presence+'%'}</span></div>
+      ${op?`<div class="d">${P?`<div><span>Plan</span>${P.n}× ${P.per==='day'?'a day':'a week'} · ${P.type==='count'?P.amt+' '+esc(P.unit||'times'):fmtM(P.amt)} each</div><div><span>Done</span>${P.type==='count'?`${t.count} of ${tgt} ${esc(plural(P.unit||'time'))}`:`${fmtM(t.mins)} of ${fmtM(tgt)}`}${t.kept!=null?` · ${t.kept}% kept`:''}</div>${P.desc?`<div><span>Practice</span>${esc(P.desc)}</div>`:''}`:'<div><span>Plan</span>None yet · add one in Setup</div>'}
+      <div><span>Present</span>${t.presence==null?'—':t.presence+'% of watered time'}${t.slips?` · ${t.slips} slip${t.slips===1?'':'s'}`:''}</div><div><span>Plant</span>${KIND_NAME[t.kind||'flower']} · ${esc(t.stageName||'seed')}</div></div>`:''}</div>`}).join('');
+  $('growBody').innerHTML=`${chips}<div class="ghero">${prompt}
+      <div class="gtop"><div><div class="gl1">${line1}</div><div class="gl2">${line2}</div></div><span class="gmood">${moodSVG(g.kind==='tree'&&T[0]?T[0].kind||'flower':g.kind,m,46)}</span></div>
+      <svg id="gPic" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;cursor:pointer">${o}</svg>
+      <div class="gtiles">${tile(pres==null?'—':pres+'%','present this week')}${tile(kept==null?'—':kept+'%',kept==null?'no plans yet':'practice kept')}${tile(esc(g.stageName),KIND_NAME[g.kind]+' · week '+G.week)}</div></div>
+    ${rows?`<div class="sec">Tasks</div>${rows}`:''}<div id="lapse"></div>
+    <div class="muted" style="margin-top:12px">Tap the picture to see ${esc(growA)} week by week.</div>`;
+  document.querySelectorAll('.gchips button').forEach(b=>b.onclick=()=>{growA=b.dataset.a;growOpen=null;drawGrow(G)});
+  document.querySelectorAll('.gtk').forEach(r=>r.onclick=()=>{growOpen=growOpen===r.dataset.t?null:r.dataset.t;drawGrow(G)});
+  $('gPic').onclick=()=>showLapse(G,gi);
+  if($('gDue'))$('gDue').onclick=()=>openMilestone(growA,+$('gDue').dataset.i,$('gDue').dataset.d);
+  if($('gFinal'))$('gFinal').onclick=()=>openGoalCheck(growA);
+  const sel=document.querySelector('.gchips .on');if(sel)sel.scrollIntoView({inline:'center',block:'nearest'})}
 
 function showLapse(G,i){const a=G.areas[i];if(!a)return;let cum=0;
   const frames=a.growth.map((gw,w)=>{cum+=gw;const st=Math.min(6,Math.floor(cum/(2*({sunflower:2,tree:3}[a.kind]||1)))),T=a.weekTags[w]||{},P=a.weekTags[w-1]||{};
@@ -830,6 +905,24 @@ function loadSetup(){run('getSetup').then(x=>{soft(x.tags);U=x;if(!selT&&U.tags[
 function apply(p){dirty=true;return p.then(x=>{soft(x.tags);U=x;drawSetup()}).catch(e=>hint2(e.message))}
 function hint2(m){const h=$('suHint');if(h){h.textContent=m;setTimeout(()=>{if(h.textContent===m)h.textContent=''},4000)}}
 function tcol(k){return(U.tags.find(t=>t.key===k)||{color:'#888'}).color}
+// ---------- milestones ----------
+function msDates(area,goalDate){const M=((U&&U.milestones)||S.milestones||{})[area];if(!M||!M.n||!goalDate)return[];
+  const f=new Date(M.from+'T12:00:00'),t=new Date(goalDate+'T12:00:00'),span=t-f;if(span<=0)return[];
+  return Array.from({length:M.n},(_,i)=>new Date(f.getTime()+span*(i+1)/M.n).toISOString().slice(0,10))}
+function msBlock(a){const M=(U.milestones||{})[a.name]||{n:0},C=(U.mchecks||{})[a.name]||{},D=msDates(a.name,a.date),today=new Date().toISOString().slice(0,10);
+  return `<div class="sec3">Milestones before ${esc(fmt(a.date))}</div><div class="step"><button id="msN-">−</button><span id="msNV">${M.n||0}</span><button id="msN+">+</button></div>
+    ${D.length?`<div class="msl2">${D.map((d,i)=>{const c=C[i];return `<button class="msc${c?' done':d<=today?' due':''}" data-i="${i}" data-d="${d}">${c?'✓ ':''}${esc(fmt(d))}</button>`}).join('')}</div>`:''}`}
+function openMilestone(area,i,date){const c=(((U&&U.mchecks)||S.mchecks||{})[area]||{})[i]||{},A={track:c.track||'',path:c.path||'',note:c.note||''};
+  const draw=()=>{$('dotEdBody').innerHTML=`<div class="t2">${esc(area)} · milestone ${i+1}<button class="link" id="mcX">Close</button></div><div class="muted">${esc(fmt(date))}</div>
+    <div class="rq">How is it going? Are we on track?</div><div class="yn4">${['Yes','Partly','No',"Don't know"].map(x=>`<button data-t="${x}" class="${A.track===x?'on':''}">${x}</button>`).join('')}</div>
+    <div class="rq">Continue on this path, or pivot?</div><div class="yn4">${['Continue','Pivot',"Don't know"].map(x=>`<button data-p="${x}" class="${A.path===x?'on':''}">${x}</button>`).join('')}</div>
+    <div class="rq">${A.track==="Don't know"||A.path==="Don't know"?"Why don't I know? How could I find out?":A.path==='Pivot'?'What changes?':'A note'}</div><textarea id="mcN" rows="3" class="tkd">${esc(A.note)}</textarea>
+    <div class="rowb"><span style="flex:1"></span><button class="btn" id="mcSave">Save</button></div>`;
+    $('dotEdBody').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{A.note=$('mcN').value;A.track=b.dataset.t;draw()});
+    $('dotEdBody').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{A.note=$('mcN').value;A.path=b.dataset.p;draw()});
+    $('mcX').onclick=closeEd;
+    $('mcSave').onclick=()=>{const n=$('mcN').value;closeEd();run('saveMilestoneCheck',area,i,A.track,A.path,n).then(C=>{S.mchecks=C;if(U){U.mchecks=C;if(cur==='setupView')drawSetup()}if(cur==='statsView'&&gView==='garden')loadGrow();hint('Milestone saved',1800)}).catch(e=>hint(e.message,4000))}};
+  draw();$('dotEd').classList.add('on')}
 let openTk=null;
 function taskCard(area,t){const k=area+'|'+t,P=(U.plans||{})[k],o=openTk===k;
   const sum=P&&P.n?`${P.n}× ${P.per==='day'?'a day':'a week'} · ${P.type==='count'?P.amt+' '+(P.unit||'times'):fmtM(P.amt)} each`:'no plan yet';
@@ -845,7 +938,7 @@ function taskCard(area,t){const k=area+'|'+t,P=(U.plans||{})[k],o=openTk===k;
     <div class="rowb"><button class="danger" id="tkDel" style="margin:0">${armed==='k:'+k?'Tap again to remove task':'Remove task'}</button><span style="flex:1"></span><button class="btn" id="tkSave">Save plan</button></div></div>`}
 let TKD=null;
 function openGoalCheck(area){const A={o:((U&&U.goals||S.goals||{})[area]||{}).outcome||'',st:((U&&U.goals||S.goals||{})[area]||{}).state||'',note:((U&&U.goals||S.goals||{})[area]||{}).note||''};
-  const ar=(U&&U.areas||[]).find(x=>x.name===area)||{goal:''};
+  const ar=(U&&U.areas||[]).find(x=>x.name===area)||{goal:(gArea(area)||{}).goal||''};
   const draw=()=>{$('dotEdBody').innerHTML=`<div class="t2">${esc(area)}<button class="link" id="gcX">Close</button></div>${ar.goal?`<div style="font-family:var(--serif);font-size:19px;line-height:1.25;margin-top:2px">${esc(ar.goal)}</div>`:''}
     <div class="rq">How did it go?</div><div class="g4">${['Not yet','Partly','Achieved','Overachieved'].map(x=>`<button data-o="${x}" class="${A.o===x?'on':''}">${x}</button>`).join('')}</div>
     <div class="rq">Was it done as the state?</div><div class="muted" style="margin:-4px 0 6px">Or with stress and willpower?</div><div class="yn4">${['Yes','Partly','No','Don\'t know'].map(x=>`<button data-s="${x}" class="${A.st===x?'on':''}">${x}</button>`).join('')}</div>
@@ -878,10 +971,11 @@ function drawSetup(){
     const sp=pk[selT]||[],col=tcol(selT),tk=U.tags.find(t=>t.key===selT);
     const gc=(U.goals||{})[a.name],tasks=((U.doing||{})[a.name]||[]);
     return `<div class="acard open" id="openCard">${a.fresh?'':`<div class="ochd"><span>${esc(a.name)}</span><button class="link" id="aClose">Close ⌃</button></div>`}<label class="fld big"><small>Area</small><input id="aN" value="${esc(a.name)}" placeholder="Name this area"></label>
-      <label class="fld"><small>Goal · the whole plot</small><textarea id="aG" rows="2" placeholder="One goal for this area">${esc(a.goal)}</textarea></label>
+      <label class="fld"><small>Overall goal · the whole plot</small><textarea id="aG" rows="2" placeholder="One goal for this area">${esc(a.goal)}</textarea></label>
       <label class="fld"><small>Goal date · optional</small><input type="date" id="aD" value="${a.date}"></label>
       ${a.fresh?'':`<label class="fld"><small>Mantra · the state you're being</small><textarea id="aM" rows="2" placeholder="e.g. I have all the time I need">${esc((U.mantras||{})[a.name]||'')}</textarea></label>
-      <div class="gcline">${gc&&gc.outcome?`Goal check: <b>${esc(gc.outcome)}</b>${gc.state?' · as the state: '+esc(gc.state):''}`:'No goal check yet.'} <button class="link" id="aCheck">${gc&&gc.outcome?'Change':'How did it go?'}</button></div>
+      ${a.date?msBlock(a):'<div class="muted" style="margin-top:8px">Set a goal date to add milestones.</div>'}
+      <div class="gcline">${gc&&gc.outcome?`Goal check: <b>${esc(gc.outcome)}</b>${gc.state?' · as the state: '+esc(gc.state):''}`:'No goal check yet.'} <button class="link" id="aCheck">${gc&&gc.outcome?'Change':'Final check'}</button></div>
       <div class="sec2" style="margin:12px 0 6px">Tasks · each is its own plant</div>
       ${tasks.map(t=>taskCard(a.name,t)).join('')||'<div class="muted">No tasks yet.</div>'}
       <div class="addp"><input id="tkIn" maxlength="60" placeholder="Add a task, e.g. Range"><button class="btn" id="tkAdd" style="margin-left:8px;padding:4px 12px">Add</button></div>`}
@@ -898,7 +992,8 @@ function drawSetup(){
     (U.tags.length<12?`<button class="tchip" data-k="" data-side="${sd}" style="background:none;color:var(--acc)">+ Add</button>`:'')+'</div>'});
   if(editT!==null){const t0=U.tags.find(x=>x.key===editT),t=t0?Object.assign({},t0,{color:t0.raw||t0.color}):{key:'',short:'',color:SW[U.tags.length%SW.length],side:newSide||'Away'};
     h+=`<div class="acard open" id="tagEd" data-c="${t.color}" data-side="${t.side||'Away'}"><label class="fld big"><small>Tag</small><input id="tN" value="${esc(t.key)}" placeholder="e.g. Worry / Fear"></label>
-      <label class="fld"><small>Letters on the button</small><input id="tS" maxlength="3" value="${esc(t.short)}" placeholder="Wo"></label>
+      <label class="fld"><small>Emoji · shown in the Slip sheet</small><input id="tS" maxlength="8" value="${esc(t.short)}" placeholder="🌀"></label>
+      <label class="fld"><small>Description · the pattern, as you come to know it</small><textarea id="tDsc" rows="3" placeholder="e.g. tightness starts in my chest, climbs into my neck, then thoughts of…">${esc((U.tagDesc||{})[t.key]||'')}</textarea></label>
       <div class="seg2" id="tSide"><span data-s="Away" class="${(t.side||'Away')==='Away'?'on':''}">Away · pulls me out</span><span data-s="Toward" class="${t.side==='Toward'?'on':''}">Toward · brings me back</span></div>
       <div class="sw">${SW.concat(SW.indexOf(t.color.toUpperCase())<0?[t.color]:[]).map(c=>`<span data-c="${c}" style="background:${pastel(c)}" class="${c.toLowerCase()===t.color.toLowerCase()?'on':''}"></span>`).join('')}<label class="cw" title="Any colour"><input type="color" id="tC" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#888888'}"></label></div>
       ${t.key?`<div class="rowb"><button class="btn ghost" id="tL">↑ Move up</button><span style="flex:1"></span><button class="btn ghost" id="tR">Move down ↓</button></div>`:''}
@@ -939,6 +1034,10 @@ function wireSetup(){document.querySelectorAll('.lookopt').forEach(b=>b.onclick=
     if($('aClose'))$('aClose').onclick=()=>{openA=null;openTk=null;drawSetup()};
     if($('aM'))$('aM').onchange=()=>{const v=$('aM').value.trim();U.mantras=Object.assign({},U.mantras,{[a.name]:v});S.mantras=U.mantras;drawGarden();run('saveMantra',a.name,v).catch(e=>hint2(e.message))};
     if($('aCheck'))$('aCheck').onclick=()=>openGoalCheck(a.name);
+    const msTo=d=>{const M=Object.assign({n:0},(U.milestones||{})[a.name]);M.n=Math.max(0,Math.min(52,M.n+d));if(!M.from)M.from=new Date().toISOString().slice(0,10);U.milestones=Object.assign({},U.milestones,{[a.name]:M});drawSetup();
+      clearTimeout(msTo.t);msTo.t=setTimeout(()=>run('saveMilestones',a.name,M.n).then(x=>{U.milestones=x;S.milestones=x}).catch(e=>hint2(e.message)),700)};
+    if($('msN-')){$('msN-').onclick=()=>msTo(-1);$('msN+').onclick=()=>msTo(1)}
+    document.querySelectorAll('.msc').forEach(b=>b.onclick=()=>openMilestone(a.name,+b.dataset.i,b.dataset.d));
     if($('tkAdd')){const addT=()=>{const v=$('tkIn').value.trim();if(!v)return;run('addDoing',a.name,v).then(d=>{U.doing=d;S.doing=d;openTk=a.name+'|'+v;drawSetup()}).catch(e=>hint2(e.message))};$('tkAdd').onclick=addT;$('tkIn').onkeydown=e=>{if(e.key==='Enter')addT()}}
     document.querySelectorAll('.tkc:not(.open)').forEach(c=>c.onclick=()=>{openTk=c.dataset.k;armed='';drawSetup()});
     const oc=document.querySelector('.tkc.open');if(oc){const k=oc.dataset.k,task=k.slice(k.indexOf('|')+1),p=TKD;
@@ -979,7 +1078,7 @@ function wireSetup(){document.querySelectorAll('.lookopt').forEach(b=>b.onclick=
     $('tC').oninput=()=>{col=$('tC').value;document.querySelectorAll('.sw span').forEach(y=>y.classList.remove('on'));$('tC').parentNode.style.boxShadow='0 0 0 2px var(--bg),0 0 0 4px '+col};
     if($('tL')){$('tL').onclick=()=>apply(run('moveTag',editT,-1));$('tR').onclick=()=>apply(run('moveTag',editT,1))}
     $('tCancel').onclick=()=>{editT=null;drawSetup()};
-    $('tSave').onclick=()=>{const k=$('tN').value.trim();if(!k)return hint2('Give the tag a name.');const old=editT;editT=null;if(selT===old)selT=k;apply(run('saveTag',old,k,$('tS').value.trim(),col,side))};
+    $('tSave').onclick=()=>{const k=$('tN').value.trim();if(!k)return hint2('Give the tag a name.');const old=editT;editT=null;if(selT===old)selT=k;apply(run('saveTag',old,k,$('tS').value.trim(),col,side,$('tDsc').value))};
     if($('tDel'))$('tDel').onclick=()=>{if(armed!=='t:'+editT){armed='t:'+editT;return drawSetup()}const k=editT;armed='';editT=null;if(selT===k)selT=null;apply(run('deleteTag',k)).then(()=>{if(!selT&&U.tags[0])selT=U.tags[0].key;drawSetup()})}}
 }
 function reinit(){run('dotsInit').then(i=>{soft(i.tags);const cur=$('area').value;S=Object.assign(S,i);S.chips=i.chips||{};S.doing=i.doing||{};S.doingNotes=i.doingNotes||{};S.chipSecs=i.chipSecs==null?8:i.chipSecs;const pick=S.areas.indexOf(cur)>=0?cur:i.area;setArea(pick);drawActNote();buildGrid();drawStrip()})}
@@ -1096,6 +1195,7 @@ function checkin(row,area,act,mins){const P=(S.plans||{})[area+'|'+act],cnt=P&&P
 
 const VIEWS=['setupView','tapView','statsView','tonightView'];let cur='tapView';
 function show(v){if(v===cur)return;closeMenu();VIEWS.forEach(x=>$(x).classList.toggle('hide',x!==v));const was=cur;cur=v;window.scrollTo(0,0);
+  {const el=$(v),d=VIEWS.indexOf(v)-VIEWS.indexOf(was);el.classList.remove('vin-r','vin-l');void el.offsetWidth;if(was&&d)el.classList.add(d>0?'vin-r':'vin-l')}
   ['toSetup','toDots','toStats','toTonight'].forEach((id,i)=>$(id).classList.toggle('on',VIEWS[i]===v));
   if(v==='setupView')loadSetup();if(v==='statsView')loadStats();if(v==='tonightView')loadTonight();
   if(was==='setupView'&&dirty){dirty=false;reinit()}}

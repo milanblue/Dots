@@ -1,6 +1,6 @@
 // Opens instantly from the copy on this phone, then checks for a newer version in the background.
 // When the page changed, the app is told so it can switch over. Data calls to Google are never cached.
-const CACHE = 'dots-v19';
+const CACHE = 'dots-v20';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
